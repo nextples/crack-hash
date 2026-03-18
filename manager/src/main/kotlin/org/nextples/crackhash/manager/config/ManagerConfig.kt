@@ -1,0 +1,38 @@
+package org.nextples.crackhash.manager.config
+
+import io.netty.channel.ChannelOption
+import org.nextples.crackhash.manager.constant.ManagerConstants.EXECUTOR_THREAD_PREFIX
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.http.client.reactive.ReactorClientHttpConnector
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+import org.springframework.web.reactive.function.client.WebClient
+import reactor.netty.http.client.HttpClient
+import java.util.concurrent.Executor
+
+@Configuration
+@EnableConfigurationProperties(ManagerProperties::class)
+class ManagerConfig {
+    @Bean
+    fun crackHashExecutor(properties: ManagerProperties): Executor {
+        val workerCount = maxOf(1, properties.worker.urls.size)
+        return ThreadPoolTaskExecutor().apply {
+            setThreadNamePrefix(EXECUTOR_THREAD_PREFIX)
+            corePoolSize = workerCount
+            maxPoolSize = maxOf(workerCount, 16)
+            queueCapacity = 1024
+            initialize()
+        }
+    }
+
+    @Bean
+    fun workerWebClient(builder: WebClient.Builder, properties: ManagerProperties): WebClient {
+        val timeout = properties.requestTimeout()
+        val httpClient = HttpClient
+            .create()
+            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, Math.toIntExact(timeout.toMillis()))
+            .responseTimeout(timeout)
+        return builder.clientConnector(ReactorClientHttpConnector(httpClient)).build()
+    }
+}

@@ -1,0 +1,79 @@
+package org.nextples.crackhash.manager.service
+
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_ACCEPTED_FAILED_RESULT
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_ACCEPTED_SUCCESS_RESULT
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_IGNORE_FAILURE_CALLBACK
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_IGNORE_SUCCESS_CALLBACK
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_REQUEST_FINISHED
+import org.nextples.crackhash.manager.exception.RequestNotFoundException
+import org.nextples.crackhash.manager.model.HashStatusResponse
+import org.nextples.crackhash.manager.model.RequestContext
+import org.nextples.crackhash.manager.model.RequestStatus
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import java.util.UUID
+
+@Service
+class ResultAggregator(
+    private val requestStore: RequestStore,
+) {
+    fun initialize(requestId: UUID, taskIds: List<UUID>) {
+        getRequestContext(requestId).initializeTasks(taskIds)
+    }
+
+    fun recordSuccess(requestId: UUID, taskId: UUID, matches: List<String>) {
+        val context = getRequestContext(requestId)
+        if (context.markTaskSuccess(taskId, matches)) {
+            log.info(LOG_ACCEPTED_SUCCESS_RESULT, requestId, taskId)
+            logIfFinished(context)
+        } else {
+            log.warn(LOG_IGNORE_SUCCESS_CALLBACK, requestId, taskId)
+        }
+    }
+
+    fun recordFailure(requestId: UUID, taskId: UUID, errorMessage: String?) {
+        val context = getRequestContext(requestId)
+        if (context.markTaskFailure(taskId, errorMessage)) {
+            log.error(LOG_ACCEPTED_FAILED_RESULT, requestId, taskId, errorMessage)
+            logIfFinished(context)
+        } else {
+            log.warn(LOG_IGNORE_FAILURE_CALLBACK, requestId, taskId)
+        }
+    }
+
+    fun recordFatalError(requestId: UUID, errorMessage: String?) {
+        getRequestContext(requestId).markFatalError(errorMessage)
+    }
+
+    fun toStatusResponse(requestId: UUID): HashStatusResponse {
+        val context = getRequestContext(requestId)
+        val matches = context.snapshotMatches()
+        val data = when (context.status) {
+            RequestStatus.IN_PROGRESS -> matches.ifEmpty { null }
+            RequestStatus.READY,
+            RequestStatus.ERROR,
+                -> matches
+        }
+        return HashStatusResponse(context.status, context.progress, data)
+    }
+
+    private fun getRequestContext(requestId: UUID): RequestContext =
+        requestStore.find(requestId) ?: throw RequestNotFoundException(requestId)
+
+    private fun logIfFinished(context: RequestContext) {
+        if (context.status.isTerminal()) {
+            log.info(
+                LOG_REQUEST_FINISHED,
+                context.requestId,
+                context.status,
+                context.completedTasks,
+                context.failedTasks,
+                context.progress,
+            )
+        }
+    }
+
+    private companion object {
+        private val log = LoggerFactory.getLogger(ResultAggregator::class.java)
+    }
+}
