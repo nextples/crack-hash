@@ -16,7 +16,7 @@ import java.util.concurrent.Executor
 class ManagerConfig {
     @Bean
     fun crackHashExecutor(properties: ManagerProperties): Executor {
-        val workerCount = maxOf(1, properties.worker.urls.size)
+        val workerCount = maxOf(1, properties.getActiveWorkerCount())
         return ThreadPoolTaskExecutor().apply {
             setThreadNamePrefix(EXECUTOR_THREAD_PREFIX)
             corePoolSize = workerCount
@@ -28,7 +28,7 @@ class ManagerConfig {
 
     @Bean
     fun workerWebClient(builder: WebClient.Builder, properties: ManagerProperties): WebClient {
-        val timeout = properties.requestTimeout()
+        val timeout = properties.getRequestTimeout()
         val httpClient = HttpClient
             .create()
             .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, Math.toIntExact(timeout.toMillis()))

@@ -9,6 +9,7 @@ services:
     environment:
       SERVER_PORT: 8080
       WORKER_URLS: http://worker1:8081,http://worker2:8081,http://worker3:8081
+      WORKER_COUNT: 2
       WORKER_REQUEST_TIMEOUT_MS: 30000
       MANAGER_CALLBACK_URL: http://manager:8080
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789

@@ -42,7 +42,7 @@ class RequestService(
     private fun process(context: RequestContext) {
         log.info(LOG_START_PROCESSING, context.requestId)
         try {
-            val workerUrls = properties.worker.urls
+            val workerUrls = properties.getActiveWorkerUrls()
             if (workerUrls.isEmpty()) {
                 log.error(NO_WORKER_URLS_CONFIGURED)
                 resultAggregator.recordFatalError(context.requestId, NO_WORKER_URLS_CONFIGURED)
