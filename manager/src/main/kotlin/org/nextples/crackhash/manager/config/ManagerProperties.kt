@@ -36,6 +36,9 @@ class ManagerProperties {
         var count: Int? = null
 
         @Positive
+        var taskChunkSize: Long = 10_000
+
+        @Positive
         var requestTimeoutMs: Long = 0
 
         fun activeUrls(): List<String> = urls.take(count ?: urls.size)

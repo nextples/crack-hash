@@ -19,7 +19,7 @@ class WorkerConfig {
             setThreadNamePrefix(EXECUTOR_THREAD_PREFIX)
             corePoolSize = maxOf(2, properties.poolSize)
             maxPoolSize = maxOf(4, properties.poolSize + 4)
-            queueCapacity = 1024
+            queueCapacity = 10000
             initialize()
         }
 

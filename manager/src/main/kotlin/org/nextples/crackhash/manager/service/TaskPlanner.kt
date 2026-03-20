@@ -1,5 +1,6 @@
 package org.nextples.crackhash.manager.service
 
+import org.nextples.crackhash.manager.config.ManagerProperties
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_RANGE_ASSIGNED
 import org.nextples.crackhash.manager.model.TaskAssignment
 import org.slf4j.LoggerFactory
@@ -8,28 +9,33 @@ import java.math.BigInteger
 import java.util.UUID
 
 @Component
-class TaskPlanner {
+class TaskPlanner(
+    private val properties: ManagerProperties
+) {
     fun planTasks(requestId: UUID, alphabet: String, maxLength: Int, workerUrls: List<String>): List<TaskAssignment> {
         if (workerUrls.isEmpty()) {
             return emptyList()
         }
 
         val total = calculateTotalCombinations(alphabet.length, maxLength)
-        val divRem = total.divideAndRemainder(BigInteger.valueOf(workerUrls.size.toLong()))
-        val base = divRem[0]
-        val remainder = divRem[1].toInt() // остаток
+        if (total.signum() == 0) {
+            return emptyList()
+        }
 
         val assignments = mutableListOf<TaskAssignment>()
+        val chunkSize = BigInteger.valueOf(properties.worker.taskChunkSize)
         var start = BigInteger.ZERO
-        for (index in workerUrls.indices) {
-            val size = base + if (index < remainder) ONE else BigInteger.ZERO
-            val end = start + size
-            if (size.signum() > 0) {
-                assignments += TaskAssignment(UUID.randomUUID(), workerUrls[index], start, end)
-                log.info(LOG_TASK_RANGE_ASSIGNED, requestId, workerUrls[index], start, end)
-            }
+        var workerIndex = 0
+
+        while (start < total) {
+            val end = minOf(start + chunkSize, total)
+            val workerUrl = workerUrls[workerIndex % workerUrls.size]
+            assignments += TaskAssignment(UUID.randomUUID(), workerUrl, start, end)
+            log.info(LOG_TASK_RANGE_ASSIGNED, requestId, workerUrl, start, end)
             start = end
+            workerIndex++
         }
+
         return assignments
     }
 
@@ -47,6 +53,5 @@ class TaskPlanner {
 
     private companion object {
         private val log = LoggerFactory.getLogger(TaskPlanner::class.java)
-        private val ONE = BigInteger.ONE
     }
 }
