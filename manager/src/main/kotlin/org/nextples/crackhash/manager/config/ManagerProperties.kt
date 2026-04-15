@@ -16,11 +16,11 @@ class ManagerProperties {
     @NotBlank
     lateinit var alphabet: String
 
-    @NotBlank
-    lateinit var managerCallbackUrl: String
-
     @Valid
     val worker: Worker = Worker()
+
+    @Valid
+    val rabbitmq: Rabbitmq = Rabbitmq()
 
     fun getRequestTimeout(): Duration = Duration.ofMillis(worker.requestTimeoutMs)
 
@@ -45,5 +45,16 @@ class ManagerProperties {
 
         @AssertTrue(message = "worker.count must not exceed the number of configured worker.urls")
         fun isCountWithinConfiguredUrls(): Boolean = count == null || count!! <= urls.size
+    }
+
+    class Rabbitmq {
+        @NotBlank
+        lateinit var resultExchange: String
+
+        @NotBlank
+        lateinit var resultQueue: String
+
+        @NotBlank
+        lateinit var resultRoutingKey: String
     }
 }

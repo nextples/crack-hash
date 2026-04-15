@@ -7,47 +7,54 @@ class RequestContext(
     val requestId: UUID,
     val hash: String,
     val maxLength: Int,
+    private val foundWords: ConcurrentSkipListSet<String> = ConcurrentSkipListSet(),
+    private val assignedTaskIds: MutableSet<UUID> = hashSetOf(),
+    private val finishedTaskIds: MutableSet<UUID> = hashSetOf(),
+    private val taskAssignments: MutableMap<UUID, TaskAssignment> = linkedMapOf(),
+    initialStatus: RequestStatus = RequestStatus.IN_PROGRESS,
+    initialTotalTasks: Int = 0,
+    initialCompletedTasks: Int = 0,
+    initialFailedTasks: Int = 0,
+    initialProgress: Int = 0,
+    initialLastError: String? = null
 ) {
-    private val foundWords = ConcurrentSkipListSet<String>()
-    private val assignedTaskIds = hashSetOf<UUID>()
-    private val finishedTaskIds = hashSetOf<UUID>()
-
     @get:Synchronized
-    var status: RequestStatus = RequestStatus.IN_PROGRESS
+    var status: RequestStatus = initialStatus
         private set
 
     @get:Synchronized
-    var totalTasks: Int = 0
+    var totalTasks: Int = initialTotalTasks
         private set
 
     @get:Synchronized
-    var completedTasks: Int = 0
+    var completedTasks: Int = initialCompletedTasks
         private set
 
     @get:Synchronized
-    var failedTasks: Int = 0
+    var failedTasks: Int = initialFailedTasks
         private set
 
     @get:Synchronized
-    var progress: Int = 0
+    var progress: Int = initialProgress
         private set
 
     @get:Synchronized
-    var lastError: String? = null
+    var lastError: String? = initialLastError
         private set
 
     @Synchronized
-    fun initializeTasks(taskIds: Collection<UUID>) {
-        totalTasks = taskIds.size
+    fun initializeTasks(assignments: Collection<TaskAssignment>) {
+        totalTasks = assignments.size
         completedTasks = 0
         failedTasks = 0
-        progress = if (taskIds.isEmpty()) 100 else 0
+        progress = if (assignments.isEmpty()) 100 else 0
         assignedTaskIds.clear()
-        assignedTaskIds.addAll(taskIds)
+        assignedTaskIds.addAll(assignments.map(TaskAssignment::taskId))
         finishedTaskIds.clear()
-        if (taskIds.isEmpty()) {
-            status = RequestStatus.READY
-        }
+        taskAssignments.clear()
+        assignments.associateByTo(taskAssignments, TaskAssignment::taskId)
+        lastError = null
+        status = if (assignments.isEmpty()) RequestStatus.READY else RequestStatus.IN_PROGRESS
     }
 
     @Synchronized
@@ -80,7 +87,20 @@ class RequestContext(
     }
 
     @Synchronized
-    fun snapshotMatches(): List<String> = foundWords.toList()
+    fun getSnapshotMatches(): List<String> = foundWords.toList()
+
+    @Synchronized
+    fun getSnapshotAssignedTaskIds(): Set<UUID> = assignedTaskIds.toSet()
+
+    @Synchronized
+    fun getSnapshotFinishedTaskIds(): Set<UUID> = finishedTaskIds.toSet()
+
+    @Synchronized
+    fun getSnapshotTaskAssignments(): List<TaskAssignment> = taskAssignments.values.toList()
+
+    @Synchronized
+    fun getSnapshotPendingTaskAssignments(): List<TaskAssignment> =
+        taskAssignments.values.filter { assignment -> assignment.taskId !in finishedTaskIds }
 
     private fun startCompletion(taskId: UUID): Boolean {
         if (taskId !in assignedTaskIds || taskId in finishedTaskIds) {

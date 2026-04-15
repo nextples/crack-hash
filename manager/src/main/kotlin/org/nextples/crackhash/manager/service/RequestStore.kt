@@ -1,17 +1,24 @@
 package org.nextples.crackhash.manager.service
 
 import org.nextples.crackhash.manager.model.RequestContext
+import org.nextples.crackhash.manager.model.RequestStatus
+import org.nextples.crackhash.manager.repository.RequestDocument
+import org.nextples.crackhash.manager.repository.RequestDocumentRepository
 import org.springframework.stereotype.Component
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 @Component
-class RequestStore {
-    private val store = ConcurrentHashMap<UUID, RequestContext>()
+class RequestStore(
+    private val repository: RequestDocumentRepository
+) {
+    fun save(context: RequestContext) = repository.save(RequestDocument.from(context))
 
-    fun save(context: RequestContext) {
-        store[context.requestId] = context
-    }
+    fun find(requestId: UUID): RequestContext? = repository
+        .findById(requestId)
+        .map(RequestDocument::toContext)
+        .orElse(null)
 
-    fun find(requestId: UUID): RequestContext? = store[requestId]
+    fun findByStatus(status: RequestStatus): List<RequestContext> = repository
+        .findByStatus(status)
+        .map(RequestDocument::toContext)
 }

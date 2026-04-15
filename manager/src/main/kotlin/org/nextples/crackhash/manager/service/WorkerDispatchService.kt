@@ -2,7 +2,6 @@ package org.nextples.crackhash.manager.service
 
 import org.nextples.crackhash.manager.client.WorkerHttpClient
 import org.nextples.crackhash.manager.config.ManagerProperties
-import org.nextples.crackhash.manager.constant.ManagerConstants.MANAGER_CALLBACK_RESULT_PATH
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_DISPATCHING_TASK
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_ACCEPTED_BY_WORKER
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_FAILED_ON_WORKER
@@ -62,8 +61,7 @@ class WorkerDispatchService(
         val request = WorkerTaskRequest.from(
             context = context,
             assignment = assignment,
-            alphabet = properties.alphabet,
-            callbackUrl = properties.managerCallbackUrl + MANAGER_CALLBACK_RESULT_PATH,
+            alphabet = properties.alphabet
         )
         log.info(LOG_DISPATCHING_TASK, assignment.taskId, context.requestId, assignment.workerUrl)
         return workerHttpClient.submitTask(assignment.workerUrl, request)

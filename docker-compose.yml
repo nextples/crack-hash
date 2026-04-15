@@ -1,4 +1,31 @@
 services:
+  mongodb:
+    image: mongo:7.0
+    container_name: crackhash-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: crackhash-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   manager:
     build:
       context: .
@@ -8,16 +35,30 @@ services:
       - "8080:8080"
     environment:
       SERVER_PORT: 8080
+      MONGODB_URI: mongodb://mongodb:27017/crackhash
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_RESULT_EXCHANGE: crackhash.results
+      RABBITMQ_RESULT_QUEUE: crackhash.manager.results
+      RABBITMQ_RESULT_ROUTING_KEY: worker.result
       WORKER_URLS: http://worker1:8081,http://worker2:8081,http://worker3:8081
       WORKER_COUNT: 2
       WORKER_TASK_CHUNK_SIZE: 100000
       WORKER_REQUEST_TIMEOUT_MS: 30000
-      MANAGER_CALLBACK_URL: http://manager:8080
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
     depends_on:
-      - worker1
-      - worker2
-      - worker3
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      worker1:
+        condition: service_started
+      worker2:
+        condition: service_started
+      worker3:
+        condition: service_started
 
   worker1:
     build:
@@ -28,8 +69,18 @@ services:
       - "8081:8081"
     environment:
       SERVER_PORT: 8081
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_RESULT_EXCHANGE: crackhash.results
+      RABBITMQ_RESULT_QUEUE: crackhash.manager.results
+      RABBITMQ_RESULT_ROUTING_KEY: worker.result
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
       WORKER_POOL_SIZE: 24
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   worker2:
     build:
@@ -38,8 +89,18 @@ services:
     container_name: crackhash-worker-2
     environment:
       SERVER_PORT: 8081
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_RESULT_EXCHANGE: crackhash.results
+      RABBITMQ_RESULT_QUEUE: crackhash.manager.results
+      RABBITMQ_RESULT_ROUTING_KEY: worker.result
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
       WORKER_POOL_SIZE: 4
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   worker3:
     build:
@@ -48,5 +109,19 @@ services:
     container_name: crackhash-worker-3
     environment:
       SERVER_PORT: 8081
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      RABBITMQ_RESULT_EXCHANGE: crackhash.results
+      RABBITMQ_RESULT_QUEUE: crackhash.manager.results
+      RABBITMQ_RESULT_ROUTING_KEY: worker.result
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
       WORKER_POOL_SIZE: 4
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  mongodb-data:
+  rabbitmq-data:

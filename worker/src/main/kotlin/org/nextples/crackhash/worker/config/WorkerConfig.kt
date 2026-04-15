@@ -1,13 +1,15 @@
 package org.nextples.crackhash.worker.config
 
 import org.nextples.crackhash.worker.constant.WorkerConstants.EXECUTOR_THREAD_PREFIX
+import org.springframework.amqp.core.Binding
+import org.springframework.amqp.core.BindingBuilder
+import org.springframework.amqp.core.DirectExchange
+import org.springframework.amqp.core.Queue
+import org.springframework.amqp.core.QueueBuilder
 import org.springframework.boot.context.properties.EnableConfigurationProperties
-import org.springframework.boot.web.client.RestTemplateBuilder
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
-import org.springframework.web.client.RestTemplate
-import java.time.Duration
 import java.util.concurrent.Executor
 
 @Configuration
@@ -24,14 +26,21 @@ class WorkerConfig {
         }
 
     @Bean
-    fun managerCallbackRestTemplate(
-        builder: RestTemplateBuilder,
+    fun workerResultExchange(properties: WorkerProperties): DirectExchange =
+        DirectExchange(properties.rabbitmq.resultExchange, true, false)
+
+    @Bean
+    fun workerResultQueue(properties: WorkerProperties): Queue =
+        QueueBuilder.durable(properties.rabbitmq.resultQueue).build()
+
+    @Bean
+    fun workerResultBinding(
+        workerResultQueue: Queue,
+        workerResultExchange: DirectExchange,
         properties: WorkerProperties,
-    ): RestTemplate {
-        val timeout = Duration.ofMillis(properties.managerCallbackTimeoutMs)
-        return builder
-            .connectTimeout(timeout)
-            .readTimeout(timeout)
-            .build()
-    }
+    ): Binding =
+        BindingBuilder
+            .bind(workerResultQueue)
+            .to(workerResultExchange)
+            .with(properties.rabbitmq.resultRoutingKey)
 }

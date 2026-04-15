@@ -10,7 +10,6 @@ object ManagerConstants {
     const val WORKER_TASK_PATH = "$WORKER_TASK_BASE_PATH/task"
     const val MANAGER_CALLBACK_BASE_PATH = "/internal/api/manager/hash/crack"
     const val RESULT_PATH = "/result"
-    const val MANAGER_CALLBACK_RESULT_PATH = "$MANAGER_CALLBACK_BASE_PATH$RESULT_PATH"
     const val FIELD_ERROR_DELIMITER = "; "
     const val FIELD_ERROR_TEMPLATE = "%s: %s"
     const val HASH_REGEX = "^[a-fA-F0-9]{32}$"

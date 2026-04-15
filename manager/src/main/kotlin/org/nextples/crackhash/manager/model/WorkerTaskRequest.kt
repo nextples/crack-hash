@@ -6,7 +6,6 @@ data class WorkerTaskRequest(
     val hash: String,
     val alphabet: String,
     val maxLength: Int,
-    val callbackUrl: String,
     val startIndex: String,
     val endIndex: String
 ) {
@@ -15,7 +14,6 @@ data class WorkerTaskRequest(
             context: RequestContext,
             assignment: TaskAssignment,
             alphabet: String,
-            callbackUrl: String
         ): WorkerTaskRequest =
             WorkerTaskRequest(
                 requestId = context.requestId.toString(),
@@ -23,7 +21,6 @@ data class WorkerTaskRequest(
                 hash = context.hash,
                 alphabet = alphabet,
                 maxLength = context.maxLength,
-                callbackUrl = callbackUrl,
                 startIndex = assignment.startIndex.toString(),
                 endIndex = assignment.endIndex.toString(),
             )

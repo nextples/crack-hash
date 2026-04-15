@@ -9,7 +9,6 @@ import org.nextples.crackhash.manager.constant.ManagerMessages.NO_WORKER_URLS_CO
 import org.nextples.crackhash.manager.model.HashCrackRequest
 import org.nextples.crackhash.manager.model.HashStatusResponse
 import org.nextples.crackhash.manager.model.RequestContext
-import org.nextples.crackhash.manager.model.TaskAssignment
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.util.*
@@ -53,9 +52,9 @@ class RequestService(
                 requestId = context.requestId,
                 alphabet = properties.alphabet,
                 maxLength = context.maxLength,
-                workerUrls = workerUrls,
+                workerUrls = workerUrls
             )
-            resultAggregator.initialize(context.requestId, assignments.map(TaskAssignment::taskId))
+            resultAggregator.initialize(context.requestId, assignments)
             if (assignments.isEmpty()) {
                 log.info(LOG_REQUEST_COMPLETED_WITHOUT_TASKS, context.requestId)
                 return

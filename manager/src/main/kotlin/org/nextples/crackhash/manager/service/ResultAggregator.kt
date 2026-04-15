@@ -9,6 +9,7 @@ import org.nextples.crackhash.manager.exception.RequestNotFoundException
 import org.nextples.crackhash.manager.model.HashStatusResponse
 import org.nextples.crackhash.manager.model.RequestContext
 import org.nextples.crackhash.manager.model.RequestStatus
+import org.nextples.crackhash.manager.model.TaskAssignment
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -17,13 +18,18 @@ import java.util.UUID
 class ResultAggregator(
     private val requestStore: RequestStore,
 ) {
-    fun initialize(requestId: UUID, taskIds: List<UUID>) {
-        getRequestContext(requestId).initializeTasks(taskIds)
+    @Synchronized
+    fun initialize(requestId: UUID, assignments: List<TaskAssignment>) {
+        val context = getRequestContext(requestId)
+        context.initializeTasks(assignments)
+        requestStore.save(context)
     }
 
+    @Synchronized
     fun recordSuccess(requestId: UUID, taskId: UUID, matches: List<String>) {
         val context = getRequestContext(requestId)
         if (context.markTaskSuccess(taskId, matches)) {
+            requestStore.save(context)
             log.info(LOG_ACCEPTED_SUCCESS_RESULT, requestId, taskId)
             logIfFinished(context)
         } else {
@@ -31,9 +37,11 @@ class ResultAggregator(
         }
     }
 
+    @Synchronized
     fun recordFailure(requestId: UUID, taskId: UUID, errorMessage: String?) {
         val context = getRequestContext(requestId)
         if (context.markTaskFailure(taskId, errorMessage)) {
+            requestStore.save(context)
             log.error(LOG_ACCEPTED_FAILED_RESULT, requestId, taskId, errorMessage)
             logIfFinished(context)
         } else {
@@ -41,13 +49,16 @@ class ResultAggregator(
         }
     }
 
+    @Synchronized
     fun recordFatalError(requestId: UUID, errorMessage: String?) {
-        getRequestContext(requestId).markFatalError(errorMessage)
+        val context = getRequestContext(requestId)
+        context.markFatalError(errorMessage)
+        requestStore.save(context)
     }
 
     fun toStatusResponse(requestId: UUID): HashStatusResponse {
         val context = getRequestContext(requestId)
-        val matches = context.snapshotMatches()
+        val matches = context.getSnapshotMatches()
         val data = when (context.status) {
             RequestStatus.IN_PROGRESS -> matches.ifEmpty { null }
             RequestStatus.READY,

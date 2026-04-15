@@ -1,5 +1,6 @@
 package org.nextples.crackhash.worker.config
 
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Positive
 import org.nextples.crackhash.worker.constant.WorkerConstants.CONFIG_PREFIX
@@ -13,8 +14,19 @@ class WorkerProperties {
     lateinit var alphabet: String
 
     @Positive
-    var managerCallbackTimeoutMs: Long = 0
-
-    @Positive
     var poolSize: Int = 0
+
+    @Valid
+    val rabbitmq: Rabbitmq = Rabbitmq()
+
+    class Rabbitmq {
+        @NotBlank
+        lateinit var resultExchange: String
+
+        @NotBlank
+        lateinit var resultQueue: String
+
+        @NotBlank
+        lateinit var resultRoutingKey: String
+    }
 }

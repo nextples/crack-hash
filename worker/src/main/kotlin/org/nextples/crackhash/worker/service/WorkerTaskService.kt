@@ -1,6 +1,5 @@
 package org.nextples.crackhash.worker.service
 
-import org.nextples.crackhash.worker.client.ManagerCallbackClient
 import org.nextples.crackhash.worker.config.WorkerProperties
 import org.nextples.crackhash.worker.constant.WorkerMessages.ALPHABET_BLANK
 import org.nextples.crackhash.worker.constant.WorkerMessages.END_INDEX_OUTSIDE_SEARCH_SPACE
@@ -12,6 +11,7 @@ import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_FAILED
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_FOUND_MATCH
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_PROGRESS
 import org.nextples.crackhash.worker.generator.CombinationGenerator
+import org.nextples.crackhash.worker.messaging.WorkerResultPublisher
 import org.nextples.crackhash.worker.model.WorkerTaskRequest
 import org.nextples.crackhash.worker.model.WorkerTaskResponse
 import org.nextples.crackhash.worker.model.WorkerTaskSubmissionResponse
@@ -24,7 +24,7 @@ import java.util.concurrent.Executor
 class WorkerTaskService(
     private val combinationGenerator: CombinationGenerator,
     private val md5HashService: Md5HashService,
-    private val managerCallbackClient: ManagerCallbackClient,
+    private val workerResultPublisher: WorkerResultPublisher,
     private val properties: WorkerProperties,
     private val workerTaskExecutor: Executor
 ) {
@@ -36,7 +36,7 @@ class WorkerTaskService(
 
         workerTaskExecutor.execute {
             val response = processTask(request, alphabet, startIndex, endIndex)
-            sendCallback(request, response)
+            publishResult(request, response)
         }
         log.info(LOG_TASK_ACCEPTED, request.taskId, request.requestId, request.startIndex, request.endIndex,)
         return WorkerTaskSubmissionResponse.accepted(request.requestId, request.taskId)
@@ -77,9 +77,9 @@ class WorkerTaskService(
         }
     }
 
-    private fun sendCallback(request: WorkerTaskRequest, response: WorkerTaskResponse) {
+    private fun publishResult(request: WorkerTaskRequest, response: WorkerTaskResponse) {
         try {
-            managerCallbackClient.sendResult(request.callbackUrl, response)
+            workerResultPublisher.publish(response)
         } catch (exception: Exception) {
             log.error(LOG_CALLBACK_DELIVERY_FAILED, request.taskId, request.requestId, exception)
         }
