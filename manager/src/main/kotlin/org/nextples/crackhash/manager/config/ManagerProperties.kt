@@ -22,6 +22,9 @@ class ManagerProperties {
     @Valid
     val rabbitmq: Rabbitmq = Rabbitmq()
 
+    @Valid
+    val mongodb: Mongodb = Mongodb()
+
     fun getRequestTimeout(): Duration = Duration.ofMillis(worker.requestTimeoutMs)
 
     fun getActiveWorkerUrls(): List<String> = worker.activeUrls()
@@ -56,5 +59,10 @@ class ManagerProperties {
 
         @NotBlank
         lateinit var resultRoutingKey: String
+    }
+
+    class Mongodb {
+        @Positive
+        var replicationTimeoutMs: Long = 15_000
     }
 }
