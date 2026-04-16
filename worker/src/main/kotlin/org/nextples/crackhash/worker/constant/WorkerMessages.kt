@@ -1,7 +1,6 @@
 package org.nextples.crackhash.worker.constant
 
 object WorkerMessages {
-    const val MALFORMED_JSON_REQUEST = "Malformed JSON request"
     const val REQUEST_ID_REQUIRED = "requestId is required"
     const val TASK_ID_REQUIRED = "taskId is required"
     const val HASH_VALIDATION_MESSAGE = "hash must contain exactly 32 hexadecimal characters"
@@ -10,19 +9,17 @@ object WorkerMessages {
     const val START_INDEX_VALIDATION_MESSAGE = "startIndex must be a non-negative integer"
     const val END_INDEX_VALIDATION_MESSAGE = "endIndex must be a non-negative integer"
     const val RESULT_PUBLISH_FAILED_TEMPLATE = "failed to publish worker result to RabbitMQ: %s"
+    const val TASK_MESSAGE_PARSE_FAILED = "failed to parse worker task message"
     const val MD5_ALGORITHM_UNAVAILABLE = "MD5 algorithm is unavailable"
     const val ALPHABET_BLANK = "alphabet must not be blank"
     const val INVALID_RANGE = "startIndex must be less than or equal to endIndex"
     const val END_INDEX_OUTSIDE_SEARCH_SPACE = "endIndex is outside the search space"
-    const val WORKER_API_TAG_NAME = "Worker Internal API"
-    const val WORKER_API_TAG_DESCRIPTION = "Internal endpoints for manager-to-worker task processing"
-    const val WORKER_API_OPERATION_SUMMARY = "Accept a hash cracking subtask for execution"
     const val LOG_PUBLISHED_RESULT = "Published result for request {} task {} to queue {}"
-    const val LOG_RECEIVED_TASK = "Received task {} for request {} with range [{}; {})"
-    const val LOG_TASK_ACCEPTED = "Task {} for request {} accepted for processing in range [{}; {})"
+    const val LOG_RECEIVED_QUEUED_TASK = "Received queued task {} for request {}"
     const val LOG_TASK_FOUND_MATCH = "Task {} found match '{}' for request {}"
     const val LOG_TASK_COMPLETED = "Task {} completed for request {} in range [{}; {}) with {} match(es)"
     const val LOG_TASK_FAILED = "Task {} failed for request {}"
     const val LOG_CALLBACK_DELIVERY_FAILED = "Unable to publish result for task {} request {}"
+    const val LOG_TASK_REQUEUED = "Requeueing task message for deliveryTag {}"
     const val LOG_TASK_PROGRESS = "Task {} for request {} progress: {}% processed"
 }

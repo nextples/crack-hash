@@ -5,7 +5,6 @@ import java.util.UUID
 
 data class TaskAssignment(
     val taskId: UUID,
-    val workerUrl: String,
     val startIndex: BigInteger,
     val endIndex: BigInteger
 )

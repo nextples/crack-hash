@@ -5,7 +5,6 @@ import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_CREATED_REQUE
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_REQUEST_COMPLETED_WITHOUT_TASKS
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_REQUEST_FAILED_BEFORE_DISPATCH
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_START_PROCESSING
-import org.nextples.crackhash.manager.constant.ManagerMessages.NO_WORKER_URLS_CONFIGURED
 import org.nextples.crackhash.manager.model.HashCrackRequest
 import org.nextples.crackhash.manager.model.HashStatusResponse
 import org.nextples.crackhash.manager.model.RequestContext
@@ -41,18 +40,10 @@ class RequestService(
     private fun process(context: RequestContext) {
         log.info(LOG_START_PROCESSING, context.requestId)
         try {
-            val workerUrls = properties.getActiveWorkerUrls()
-            if (workerUrls.isEmpty()) {
-                log.error(NO_WORKER_URLS_CONFIGURED)
-                resultAggregator.recordFatalError(context.requestId, NO_WORKER_URLS_CONFIGURED)
-                return
-            }
-
             val assignments = taskPlanner.planTasks(
                 requestId = context.requestId,
                 alphabet = properties.alphabet,
-                maxLength = context.maxLength,
-                workerUrls = workerUrls
+                maxLength = context.maxLength
             )
             resultAggregator.initialize(context.requestId, assignments)
             if (assignments.isEmpty()) {

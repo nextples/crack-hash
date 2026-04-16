@@ -85,39 +85,33 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: guest
       RABBITMQ_PASSWORD: guest
+      RABBITMQ_TASK_EXCHANGE: crackhash.tasks
+      RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
+      RABBITMQ_TASK_ROUTING_KEY: worker.task
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
-      WORKER_URLS: http://worker1:8081,http://worker2:8081,http://worker3:8081
-      WORKER_COUNT: 2
       WORKER_TASK_CHUNK_SIZE: 100000
-      WORKER_REQUEST_TIMEOUT_MS: 30000
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
     depends_on:
       mongodb-init-replica:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
-      worker1:
-        condition: service_started
-      worker2:
-        condition: service_started
-      worker3:
-        condition: service_started
 
   worker1:
     build:
       context: .
       dockerfile: worker/Dockerfile
     container_name: crackhash-worker-1
-    ports:
-      - "8081:8081"
     environment:
-      SERVER_PORT: 8081
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: guest
       RABBITMQ_PASSWORD: guest
+      RABBITMQ_TASK_EXCHANGE: crackhash.tasks
+      RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
+      RABBITMQ_TASK_ROUTING_KEY: worker.task
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
@@ -133,16 +127,18 @@ services:
       dockerfile: worker/Dockerfile
     container_name: crackhash-worker-2
     environment:
-      SERVER_PORT: 8081
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: guest
       RABBITMQ_PASSWORD: guest
+      RABBITMQ_TASK_EXCHANGE: crackhash.tasks
+      RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
+      RABBITMQ_TASK_ROUTING_KEY: worker.task
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
-      WORKER_POOL_SIZE: 4
+      WORKER_POOL_SIZE: 24
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -153,16 +149,18 @@ services:
       dockerfile: worker/Dockerfile
     container_name: crackhash-worker-3
     environment:
-      SERVER_PORT: 8081
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: guest
       RABBITMQ_PASSWORD: guest
+      RABBITMQ_TASK_EXCHANGE: crackhash.tasks
+      RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
+      RABBITMQ_TASK_ROUTING_KEY: worker.task
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
-      WORKER_POOL_SIZE: 4
+      WORKER_POOL_SIZE: 24
     depends_on:
       rabbitmq:
         condition: service_healthy

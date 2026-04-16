@@ -1,7 +1,6 @@
 package org.nextples.crackhash.manager.service
 
 import org.nextples.crackhash.manager.config.ManagerProperties
-import org.nextples.crackhash.manager.constant.ManagerMessages.NO_WORKER_URLS_CONFIGURED
 import org.nextples.crackhash.manager.model.RequestContext
 import org.nextples.crackhash.manager.model.RequestStatus
 import org.nextples.crackhash.manager.model.TaskAssignment
@@ -53,17 +52,10 @@ class RequestRecoveryService(
     }
 
     private fun planAssignments(context: RequestContext): List<TaskAssignment> {
-        val workerUrls = properties.getActiveWorkerUrls()
-        if (workerUrls.isEmpty()) {
-            resultAggregator.recordFatalError(context.requestId, NO_WORKER_URLS_CONFIGURED)
-            return emptyList()
-        }
-
         val assignments = taskPlanner.planTasks(
             requestId = context.requestId,
             alphabet = properties.alphabet,
-            maxLength = context.maxLength,
-            workerUrls = workerUrls
+            maxLength = context.maxLength
         )
         resultAggregator.initialize(context.requestId, assignments)
         return assignments

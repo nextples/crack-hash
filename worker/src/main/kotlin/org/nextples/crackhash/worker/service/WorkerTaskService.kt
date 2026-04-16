@@ -5,7 +5,6 @@ import org.nextples.crackhash.worker.constant.WorkerMessages.ALPHABET_BLANK
 import org.nextples.crackhash.worker.constant.WorkerMessages.END_INDEX_OUTSIDE_SEARCH_SPACE
 import org.nextples.crackhash.worker.constant.WorkerMessages.INVALID_RANGE
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_CALLBACK_DELIVERY_FAILED
-import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_ACCEPTED
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_COMPLETED
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_FAILED
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_FOUND_MATCH
@@ -14,11 +13,9 @@ import org.nextples.crackhash.worker.generator.CombinationGenerator
 import org.nextples.crackhash.worker.messaging.WorkerResultPublisher
 import org.nextples.crackhash.worker.model.WorkerTaskRequest
 import org.nextples.crackhash.worker.model.WorkerTaskResponse
-import org.nextples.crackhash.worker.model.WorkerTaskSubmissionResponse
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.math.BigInteger
-import java.util.concurrent.Executor
 
 @Service
 class WorkerTaskService(
@@ -26,20 +23,28 @@ class WorkerTaskService(
     private val md5HashService: Md5HashService,
     private val workerResultPublisher: WorkerResultPublisher,
     private val properties: WorkerProperties,
-    private val workerTaskExecutor: Executor
 ) {
-    fun submit(request: WorkerTaskRequest): WorkerTaskSubmissionResponse {
-        val alphabet = request.alphabet.ifBlank { properties.alphabet }
-        val startIndex = BigInteger(request.startIndex)
-        val endIndex = BigInteger(request.endIndex)
-        validateRange(alphabet, request.maxLength, startIndex, endIndex)
-
-        workerTaskExecutor.execute {
-            val response = processTask(request, alphabet, startIndex, endIndex)
-            publishResult(request, response)
+    fun processQueuedTask(request: WorkerTaskRequest) {
+        val response = execute(request)
+        try {
+            workerResultPublisher.publish(response)
+        } catch (exception: Exception) {
+            log.error(LOG_CALLBACK_DELIVERY_FAILED, request.taskId, request.requestId, exception)
+            throw exception
         }
-        log.info(LOG_TASK_ACCEPTED, request.taskId, request.requestId, request.startIndex, request.endIndex,)
-        return WorkerTaskSubmissionResponse.accepted(request.requestId, request.taskId)
+    }
+
+    fun execute(request: WorkerTaskRequest): WorkerTaskResponse {
+        return try {
+            val alphabet = request.alphabet.ifBlank { properties.alphabet }
+            val startIndex = BigInteger(request.startIndex)
+            val endIndex = BigInteger(request.endIndex)
+            validateRange(alphabet, request.maxLength, startIndex, endIndex)
+            processTask(request, alphabet, startIndex, endIndex)
+        } catch (exception: Exception) {
+            log.error(LOG_TASK_FAILED, request.taskId, request.requestId, exception)
+            WorkerTaskResponse.error(request.requestId, request.taskId, exception.message)
+        }
     }
 
     private fun processTask(
@@ -72,16 +77,7 @@ class WorkerTaskService(
             log.info(LOG_TASK_COMPLETED, request.taskId, request.requestId, startIndex, endIndex, matches.size,)
             return WorkerTaskResponse.success(request.requestId, request.taskId, matches)
         } catch (exception: Exception) {
-            log.error(LOG_TASK_FAILED, request.taskId, request.requestId, exception)
             return WorkerTaskResponse.error(request.requestId, request.taskId, exception.message)
-        }
-    }
-
-    private fun publishResult(request: WorkerTaskRequest, response: WorkerTaskResponse) {
-        try {
-            workerResultPublisher.publish(response)
-        } catch (exception: Exception) {
-            log.error(LOG_CALLBACK_DELIVERY_FAILED, request.taskId, request.requestId, exception)
         }
     }
 

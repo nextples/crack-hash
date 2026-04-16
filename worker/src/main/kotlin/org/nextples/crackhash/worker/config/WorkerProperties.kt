@@ -21,6 +21,15 @@ class WorkerProperties {
 
     class Rabbitmq {
         @NotBlank
+        lateinit var taskExchange: String
+
+        @NotBlank
+        lateinit var taskQueue: String
+
+        @NotBlank
+        lateinit var taskRoutingKey: String
+
+        @NotBlank
         lateinit var resultExchange: String
 
         @NotBlank

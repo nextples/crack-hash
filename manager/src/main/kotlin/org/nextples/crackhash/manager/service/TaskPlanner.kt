@@ -12,11 +12,7 @@ import java.util.UUID
 class TaskPlanner(
     private val properties: ManagerProperties
 ) {
-    fun planTasks(requestId: UUID, alphabet: String, maxLength: Int, workerUrls: List<String>): List<TaskAssignment> {
-        if (workerUrls.isEmpty()) {
-            return emptyList()
-        }
-
+    fun planTasks(requestId: UUID, alphabet: String, maxLength: Int): List<TaskAssignment> {
         val total = calculateTotalCombinations(alphabet.length, maxLength)
         if (total.signum() == 0) {
             return emptyList()
@@ -25,15 +21,13 @@ class TaskPlanner(
         val assignments = mutableListOf<TaskAssignment>()
         val chunkSize = BigInteger.valueOf(properties.worker.taskChunkSize)
         var start = BigInteger.ZERO
-        var workerIndex = 0
 
         while (start < total) {
             val end = minOf(start + chunkSize, total)
-            val workerUrl = workerUrls[workerIndex % workerUrls.size]
-            assignments += TaskAssignment(UUID.randomUUID(), workerUrl, start, end)
-            log.info(LOG_TASK_RANGE_ASSIGNED, requestId, workerUrl, start, end)
+            val taskId = UUID.randomUUID()
+            assignments += TaskAssignment(taskId, start, end)
+            log.info(LOG_TASK_RANGE_ASSIGNED, requestId, taskId, start, end)
             start = end
-            workerIndex++
         }
 
         return assignments

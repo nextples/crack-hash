@@ -67,14 +67,12 @@ data class RequestDocument(
 
 data class TaskAssignmentDocument(
     val taskId: UUID,
-    val workerUrl: String,
     val startIndex: String,
     val endIndex: String
 ) {
     fun toAssignment(): TaskAssignment =
         TaskAssignment(
             taskId = taskId,
-            workerUrl = workerUrl,
             startIndex = BigInteger(startIndex),
             endIndex = BigInteger(endIndex)
         )
@@ -83,7 +81,6 @@ data class TaskAssignmentDocument(
         fun from(assignment: TaskAssignment): TaskAssignmentDocument =
             TaskAssignmentDocument(
                 taskId = assignment.taskId,
-                workerUrl = assignment.workerUrl,
                 startIndex = assignment.startIndex.toString(),
                 endIndex = assignment.endIndex.toString()
             )
