@@ -26,4 +26,8 @@ object ManagerMessages {
     const val LOG_TASK_RANGE_ASSIGNED = "Request {} assigned task {} with range [{}; {})"
     const val LOG_DISPATCHING_TASK = "Publishing task {} for request {} to worker task queue"
     const val LOG_TASK_ENQUEUED = "Task {} for request {} published to worker task queue"
+    const val LOG_TASK_ENQUEUE_DEFERRED = "Task {} for request {} could not be published to queue yet: {}"
+    const val LOG_TASK_MARKED_QUEUED = "Request {} marked task {} as queued"
+    const val LOG_REQUEST_RETRY_SCAN_STARTED = "Retry scan for unpublished tasks started"
+    const val LOG_REQUEST_RETRY_SCAN_FINISHED = "Retry scan for unpublished tasks finished"
 }

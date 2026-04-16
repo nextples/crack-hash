@@ -1,8 +1,9 @@
 package org.nextples.crackhash.manager.repository
 
 import org.nextples.crackhash.manager.model.RequestContext
+import org.nextples.crackhash.manager.model.RequestTask
+import org.nextples.crackhash.manager.model.RequestTaskStatus
 import org.nextples.crackhash.manager.model.RequestStatus
-import org.nextples.crackhash.manager.model.TaskAssignment
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.mapping.Document
 import java.math.BigInteger
@@ -16,9 +17,7 @@ data class RequestDocument(
     val hash: String,
     val maxLength: Int,
     val foundWords: Set<String> = emptySet(),
-    val assignedTaskIds: Set<UUID> = emptySet(),
-    val finishedTaskIds: Set<UUID> = emptySet(),
-    val taskAssignments: List<TaskAssignmentDocument> = emptyList(),
+    val tasks: List<RequestTaskDocument> = emptyList(),
     val status: RequestStatus = RequestStatus.IN_PROGRESS,
     val totalTasks: Int = 0,
     val completedTasks: Int = 0,
@@ -32,11 +31,9 @@ data class RequestDocument(
             hash = hash,
             maxLength = maxLength,
             foundWords = ConcurrentSkipListSet(foundWords),
-            assignedTaskIds = assignedTaskIds.toHashSet(),
-            finishedTaskIds = finishedTaskIds.toHashSet(),
-            taskAssignments = taskAssignments
-                .map(TaskAssignmentDocument::toAssignment)
-                .associateByTo(linkedMapOf(), TaskAssignment::taskId),
+            tasks = tasks
+                .map(RequestTaskDocument::toTask)
+                .associateByTo(linkedMapOf(), RequestTask::taskId),
             initialStatus = status,
             initialTotalTasks = totalTasks,
             initialCompletedTasks = completedTasks,
@@ -52,9 +49,7 @@ data class RequestDocument(
                 hash = context.hash,
                 maxLength = context.maxLength,
                 foundWords = context.getSnapshotMatches().toSet(),
-                assignedTaskIds = context.getSnapshotAssignedTaskIds(),
-                finishedTaskIds = context.getSnapshotFinishedTaskIds(),
-                taskAssignments = context.getSnapshotTaskAssignments().map(TaskAssignmentDocument::from),
+                tasks = context.getSnapshotTasks().map(RequestTaskDocument::from),
                 status = context.status,
                 totalTasks = context.totalTasks,
                 completedTasks = context.completedTasks,
@@ -65,24 +60,30 @@ data class RequestDocument(
     }
 }
 
-data class TaskAssignmentDocument(
+data class RequestTaskDocument(
     val taskId: UUID,
     val startIndex: String,
-    val endIndex: String
+    val endIndex: String,
+    val status: RequestTaskStatus,
+    val lastError: String?,
 ) {
-    fun toAssignment(): TaskAssignment =
-        TaskAssignment(
+    fun toTask(): RequestTask =
+        RequestTask(
             taskId = taskId,
             startIndex = BigInteger(startIndex),
-            endIndex = BigInteger(endIndex)
+            endIndex = BigInteger(endIndex),
+            status = status,
+            lastError = lastError,
         )
 
     companion object {
-        fun from(assignment: TaskAssignment): TaskAssignmentDocument =
-            TaskAssignmentDocument(
-                taskId = assignment.taskId,
-                startIndex = assignment.startIndex.toString(),
-                endIndex = assignment.endIndex.toString()
+        fun from(task: RequestTask): RequestTaskDocument =
+            RequestTaskDocument(
+                taskId = task.taskId,
+                startIndex = task.startIndex.toString(),
+                endIndex = task.endIndex.toString(),
+                status = task.status,
+                lastError = task.lastError,
             )
     }
 }

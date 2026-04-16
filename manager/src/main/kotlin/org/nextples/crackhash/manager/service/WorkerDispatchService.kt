@@ -3,11 +3,11 @@ package org.nextples.crackhash.manager.service
 import org.nextples.crackhash.manager.config.ManagerProperties
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_DISPATCHING_TASK
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_ENQUEUED
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_ENQUEUE_DEFERRED
 import org.nextples.crackhash.manager.constant.ManagerMessages.TASK_ENQUEUE_FAILED_TEMPLATE
-import org.nextples.crackhash.manager.constant.ManagerMessages.TASK_FAILED_TEMPLATE
 import org.nextples.crackhash.manager.messaging.WorkerTaskPublisher
 import org.nextples.crackhash.manager.model.RequestContext
-import org.nextples.crackhash.manager.model.TaskAssignment
+import org.nextples.crackhash.manager.model.RequestTask
 import org.nextples.crackhash.manager.model.WorkerTaskRequest
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -18,26 +18,26 @@ class WorkerDispatchService(
     private val resultAggregator: ResultAggregator,
     private val properties: ManagerProperties,
 ) {
-    fun dispatch(context: RequestContext, assignments: List<TaskAssignment>) {
-        for (assignment in assignments) {
-            submit(context, assignment)
+    fun dispatch(context: RequestContext, tasks: List<RequestTask>) {
+        for (task in tasks) {
+            submit(context, task)
         }
     }
 
-    private fun submit(context: RequestContext, assignment: TaskAssignment) {
+    private fun submit(context: RequestContext, task: RequestTask) {
         val request = WorkerTaskRequest.from(
             context = context,
-            assignment = assignment,
+            task = task,
             alphabet = properties.alphabet
         )
         try {
-            log.info(LOG_DISPATCHING_TASK, assignment.taskId, context.requestId)
+            log.info(LOG_DISPATCHING_TASK, task.taskId, context.requestId)
             workerTaskPublisher.publish(request)
-            log.info(LOG_TASK_ENQUEUED, assignment.taskId, context.requestId)
+            resultAggregator.recordTaskQueued(context.requestId, task.taskId)
+            log.info(LOG_TASK_ENQUEUED, task.taskId, context.requestId)
         } catch (exception: Exception) {
-            val message = TASK_ENQUEUE_FAILED_TEMPLATE.format(assignment.taskId, exception.message)
-            log.error(TASK_FAILED_TEMPLATE.format(assignment.taskId, exception.message), exception)
-            resultAggregator.recordFailure(context.requestId, assignment.taskId, message)
+            val message = TASK_ENQUEUE_FAILED_TEMPLATE.format(task.taskId, exception.message)
+            log.warn(LOG_TASK_ENQUEUE_DEFERRED, task.taskId, context.requestId, message)
         }
     }
 

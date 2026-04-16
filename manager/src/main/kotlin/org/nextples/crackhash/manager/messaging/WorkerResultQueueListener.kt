@@ -1,7 +1,7 @@
 package org.nextples.crackhash.manager.messaging
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import org.nextples.crackhash.manager.model.WorkerTaskResultCallbackRequest
+import org.nextples.crackhash.manager.model.WorkerTaskResult
 import org.nextples.crackhash.manager.service.WorkerResultService
 import org.slf4j.LoggerFactory
 import org.springframework.amqp.rabbit.annotation.RabbitListener
@@ -14,7 +14,7 @@ class WorkerResultQueueListener(
 ) {
     @RabbitListener(queues = ["\${crackhash.rabbitmq.result-queue}"])
     fun acceptResult(message: String) {
-        val request = objectMapper.readValue(message, WorkerTaskResultCallbackRequest::class.java)
+        val request = objectMapper.readValue(message, WorkerTaskResult::class.java)
         log.info("Received worker result from RabbitMQ for request {} task {}", request.requestId, request.taskId)
         workerResultService.acceptResult(request)
     }

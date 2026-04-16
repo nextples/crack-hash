@@ -8,9 +8,7 @@ class RequestContext(
     val hash: String,
     val maxLength: Int,
     private val foundWords: ConcurrentSkipListSet<String> = ConcurrentSkipListSet(),
-    private val assignedTaskIds: MutableSet<UUID> = hashSetOf(),
-    private val finishedTaskIds: MutableSet<UUID> = hashSetOf(),
-    private val taskAssignments: MutableMap<UUID, TaskAssignment> = linkedMapOf(),
+    private val tasks: MutableMap<UUID, RequestTask> = linkedMapOf(),
     initialStatus: RequestStatus = RequestStatus.IN_PROGRESS,
     initialTotalTasks: Int = 0,
     initialCompletedTasks: Int = 0,
@@ -43,25 +41,31 @@ class RequestContext(
         private set
 
     @Synchronized
-    fun initializeTasks(assignments: Collection<TaskAssignment>) {
-        totalTasks = assignments.size
+    fun initializeTasks(tasks: Collection<RequestTask>) {
+        totalTasks = tasks.size
         completedTasks = 0
         failedTasks = 0
-        progress = if (assignments.isEmpty()) 100 else 0
-        assignedTaskIds.clear()
-        assignedTaskIds.addAll(assignments.map(TaskAssignment::taskId))
-        finishedTaskIds.clear()
-        taskAssignments.clear()
-        assignments.associateByTo(taskAssignments, TaskAssignment::taskId)
+        progress = if (tasks.isEmpty()) 100 else 0
+        this.tasks.clear()
+        tasks.associateByTo(this.tasks, RequestTask::taskId)
         lastError = null
-        status = if (assignments.isEmpty()) RequestStatus.READY else RequestStatus.IN_PROGRESS
+        status = if (tasks.isEmpty()) RequestStatus.READY else RequestStatus.IN_PROGRESS
+    }
+
+    @Synchronized
+    fun markTaskQueued(taskId: UUID): Boolean {
+        val task = tasks[taskId] ?: return false
+        if (task.status != RequestTaskStatus.CREATED) {
+            return false
+        }
+        tasks[taskId] = task.markQueued()
+        return true
     }
 
     @Synchronized
     fun markTaskSuccess(taskId: UUID, matches: Collection<String>): Boolean {
-        if (!startCompletion(taskId)) {
-            return false
-        }
+        val task = startCompletion(taskId) ?: return false
+        tasks[taskId] = task.markSuccess()
         foundWords.addAll(matches)
         completedTasks++
         refreshStatus()
@@ -70,9 +74,8 @@ class RequestContext(
 
     @Synchronized
     fun markTaskFailure(taskId: UUID, errorMessage: String?): Boolean {
-        if (!startCompletion(taskId)) {
-            return false
-        }
+        val task = startCompletion(taskId) ?: return false
+        tasks[taskId] = task.markFailure(errorMessage)
         failedTasks++
         lastError = errorMessage
         status = RequestStatus.ERROR
@@ -90,24 +93,18 @@ class RequestContext(
     fun getSnapshotMatches(): List<String> = foundWords.toList()
 
     @Synchronized
-    fun getSnapshotAssignedTaskIds(): Set<UUID> = assignedTaskIds.toSet()
+    fun getSnapshotTasks(): List<RequestTask> = tasks.values.toList()
 
     @Synchronized
-    fun getSnapshotFinishedTaskIds(): Set<UUID> = finishedTaskIds.toSet()
+    fun getSnapshotCreatedTasks(): List<RequestTask> =
+        tasks.values.filter { it.status == RequestTaskStatus.CREATED }
 
-    @Synchronized
-    fun getSnapshotTaskAssignments(): List<TaskAssignment> = taskAssignments.values.toList()
-
-    @Synchronized
-    fun getSnapshotPendingTaskAssignments(): List<TaskAssignment> =
-        taskAssignments.values.filter { assignment -> assignment.taskId !in finishedTaskIds }
-
-    private fun startCompletion(taskId: UUID): Boolean {
-        if (taskId !in assignedTaskIds || taskId in finishedTaskIds) {
-            return false
+    private fun startCompletion(taskId: UUID): RequestTask? {
+        val task = tasks[taskId] ?: return null
+        if (task.status.isTerminal()) {
+            return null
         }
-        finishedTaskIds += taskId
-        return true
+        return task
     }
 
     private fun refreshStatus() {

@@ -45,6 +45,9 @@ class ManagerProperties {
 
         @NotBlank
         lateinit var resultRoutingKey: String
+
+        @Positive
+        var retryIntervalMs: Long = 5_000
     }
 
     class Mongodb {

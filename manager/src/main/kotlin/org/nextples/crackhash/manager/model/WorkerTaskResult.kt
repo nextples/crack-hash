@@ -6,7 +6,7 @@ import org.nextples.crackhash.manager.constant.ManagerMessages.REQUEST_ID_REQUIR
 import org.nextples.crackhash.manager.constant.ManagerMessages.STATUS_REQUIRED
 import org.nextples.crackhash.manager.constant.ManagerMessages.TASK_ID_REQUIRED
 
-data class WorkerTaskResultCallbackRequest(
+data class WorkerTaskResult(
     @field:NotBlank(message = REQUEST_ID_REQUIRED)
     val requestId: String,
 

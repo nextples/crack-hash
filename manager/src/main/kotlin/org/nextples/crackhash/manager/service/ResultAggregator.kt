@@ -9,7 +9,8 @@ import org.nextples.crackhash.manager.exception.RequestNotFoundException
 import org.nextples.crackhash.manager.model.HashStatusResponse
 import org.nextples.crackhash.manager.model.RequestContext
 import org.nextples.crackhash.manager.model.RequestStatus
-import org.nextples.crackhash.manager.model.TaskAssignment
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_MARKED_QUEUED
+import org.nextples.crackhash.manager.model.RequestTask
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -19,10 +20,19 @@ class ResultAggregator(
     private val requestStore: RequestStore,
 ) {
     @Synchronized
-    fun initialize(requestId: UUID, assignments: List<TaskAssignment>) {
+    fun initialize(requestId: UUID, tasks: List<RequestTask>) {
         val context = getRequestContext(requestId)
-        context.initializeTasks(assignments)
+        context.initializeTasks(tasks)
         requestStore.save(context)
+    }
+
+    @Synchronized
+    fun recordTaskQueued(requestId: UUID, taskId: UUID) {
+        val context = getRequestContext(requestId)
+        if (context.markTaskQueued(taskId)) {
+            requestStore.save(context)
+            log.info(LOG_TASK_MARKED_QUEUED, requestId, taskId)
+        }
     }
 
     @Synchronized

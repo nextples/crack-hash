@@ -3,7 +3,7 @@ package org.nextples.crackhash.manager.service
 import org.nextples.crackhash.manager.constant.ManagerMessages.DEFAULT_WORKER_FAILURE_MESSAGE
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_RECEIVED_FAILED_CALLBACK
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_RECEIVED_SUCCESS_CALLBACK
-import org.nextples.crackhash.manager.model.WorkerTaskResultCallbackRequest
+import org.nextples.crackhash.manager.model.WorkerTaskResult
 import org.nextples.crackhash.manager.model.WorkerTaskStatus
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -13,7 +13,7 @@ import java.util.UUID
 class WorkerResultService(
     private val resultAggregator: ResultAggregator,
 ) {
-    fun acceptResult(request: WorkerTaskResultCallbackRequest) {
+    fun acceptResult(request: WorkerTaskResult) {
         val requestId = UUID.fromString(request.requestId)
         val taskId = UUID.fromString(request.taskId)
         val matches = request.matches ?: emptyList()

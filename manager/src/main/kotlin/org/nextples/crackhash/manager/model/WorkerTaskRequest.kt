@@ -12,17 +12,17 @@ data class WorkerTaskRequest(
     companion object {
         fun from(
             context: RequestContext,
-            assignment: TaskAssignment,
+            task: RequestTask,
             alphabet: String,
         ): WorkerTaskRequest =
             WorkerTaskRequest(
                 requestId = context.requestId.toString(),
-                taskId = assignment.taskId.toString(),
+                taskId = task.taskId.toString(),
                 hash = context.hash,
                 alphabet = alphabet,
                 maxLength = context.maxLength,
-                startIndex = assignment.startIndex.toString(),
-                endIndex = assignment.endIndex.toString(),
+                startIndex = task.startIndex.toString(),
+                endIndex = task.endIndex.toString(),
             )
     }
 }

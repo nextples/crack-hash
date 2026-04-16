@@ -2,7 +2,7 @@ package org.nextples.crackhash.manager.service
 
 import org.nextples.crackhash.manager.config.ManagerProperties
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_RANGE_ASSIGNED
-import org.nextples.crackhash.manager.model.TaskAssignment
+import org.nextples.crackhash.manager.model.RequestTask
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.math.BigInteger
@@ -12,25 +12,25 @@ import java.util.UUID
 class TaskPlanner(
     private val properties: ManagerProperties
 ) {
-    fun planTasks(requestId: UUID, alphabet: String, maxLength: Int): List<TaskAssignment> {
+    fun planTasks(requestId: UUID, alphabet: String, maxLength: Int): List<RequestTask> {
         val total = calculateTotalCombinations(alphabet.length, maxLength)
         if (total.signum() == 0) {
             return emptyList()
         }
 
-        val assignments = mutableListOf<TaskAssignment>()
+        val tasks = mutableListOf<RequestTask>()
         val chunkSize = BigInteger.valueOf(properties.worker.taskChunkSize)
         var start = BigInteger.ZERO
 
         while (start < total) {
             val end = minOf(start + chunkSize, total)
             val taskId = UUID.randomUUID()
-            assignments += TaskAssignment(taskId, start, end)
+            tasks += RequestTask(taskId, start, end)
             log.info(LOG_TASK_RANGE_ASSIGNED, requestId, taskId, start, end)
             start = end
         }
 
-        return assignments
+        return tasks
     }
 
     // alphabetSize^1 + ... + alphabetSize^maxLength

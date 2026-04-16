@@ -91,6 +91,7 @@ services:
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
+      RABBITMQ_RETRY_INTERVAL_MS: 5000
       WORKER_TASK_CHUNK_SIZE: 100000
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
     depends_on:
@@ -138,7 +139,7 @@ services:
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
-      WORKER_POOL_SIZE: 24
+      WORKER_POOL_SIZE: 4
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -160,7 +161,7 @@ services:
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
-      WORKER_POOL_SIZE: 24
+      WORKER_POOL_SIZE: 4
     depends_on:
       rabbitmq:
         condition: service_healthy
