@@ -88,10 +88,17 @@ services:
       RABBITMQ_TASK_EXCHANGE: crackhash.tasks
       RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
       RABBITMQ_TASK_ROUTING_KEY: worker.task
+      RABBITMQ_TASK_RETRY_EXCHANGE: crackhash.tasks.retry
+      RABBITMQ_TASK_RETRY_QUEUE: crackhash.worker.tasks.retry
+      RABBITMQ_TASK_RETRY_ROUTING_KEY: worker.task.retry
+      RABBITMQ_TASK_DLQ_EXCHANGE: crackhash.tasks.dlq
+      RABBITMQ_TASK_DLQ_QUEUE: crackhash.worker.tasks.dlq
+      RABBITMQ_TASK_DLQ_ROUTING_KEY: worker.task.dlq
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
       RABBITMQ_RETRY_INTERVAL_MS: 5000
+      RABBITMQ_TASK_RETRY_DELAY_MS: 5000
       WORKER_TASK_CHUNK_SIZE: 100000
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
     depends_on:
@@ -113,9 +120,17 @@ services:
       RABBITMQ_TASK_EXCHANGE: crackhash.tasks
       RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
       RABBITMQ_TASK_ROUTING_KEY: worker.task
+      RABBITMQ_TASK_RETRY_EXCHANGE: crackhash.tasks.retry
+      RABBITMQ_TASK_RETRY_QUEUE: crackhash.worker.tasks.retry
+      RABBITMQ_TASK_RETRY_ROUTING_KEY: worker.task.retry
+      RABBITMQ_TASK_DLQ_EXCHANGE: crackhash.tasks.dlq
+      RABBITMQ_TASK_DLQ_QUEUE: crackhash.worker.tasks.dlq
+      RABBITMQ_TASK_DLQ_ROUTING_KEY: worker.task.dlq
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
+      RABBITMQ_TASK_RETRY_DELAY_MS: 5000
+      RABBITMQ_TASK_MAX_ATTEMPTS: 3
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
       WORKER_POOL_SIZE: 24
     depends_on:
@@ -135,9 +150,17 @@ services:
       RABBITMQ_TASK_EXCHANGE: crackhash.tasks
       RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
       RABBITMQ_TASK_ROUTING_KEY: worker.task
+      RABBITMQ_TASK_RETRY_EXCHANGE: crackhash.tasks.retry
+      RABBITMQ_TASK_RETRY_QUEUE: crackhash.worker.tasks.retry
+      RABBITMQ_TASK_RETRY_ROUTING_KEY: worker.task.retry
+      RABBITMQ_TASK_DLQ_EXCHANGE: crackhash.tasks.dlq
+      RABBITMQ_TASK_DLQ_QUEUE: crackhash.worker.tasks.dlq
+      RABBITMQ_TASK_DLQ_ROUTING_KEY: worker.task.dlq
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
+      RABBITMQ_TASK_RETRY_DELAY_MS: 5000
+      RABBITMQ_TASK_MAX_ATTEMPTS: 3
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
       WORKER_POOL_SIZE: 4
     depends_on:
@@ -157,9 +180,17 @@ services:
       RABBITMQ_TASK_EXCHANGE: crackhash.tasks
       RABBITMQ_TASK_QUEUE: crackhash.worker.tasks
       RABBITMQ_TASK_ROUTING_KEY: worker.task
+      RABBITMQ_TASK_RETRY_EXCHANGE: crackhash.tasks.retry
+      RABBITMQ_TASK_RETRY_QUEUE: crackhash.worker.tasks.retry
+      RABBITMQ_TASK_RETRY_ROUTING_KEY: worker.task.retry
+      RABBITMQ_TASK_DLQ_EXCHANGE: crackhash.tasks.dlq
+      RABBITMQ_TASK_DLQ_QUEUE: crackhash.worker.tasks.dlq
+      RABBITMQ_TASK_DLQ_ROUTING_KEY: worker.task.dlq
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
+      RABBITMQ_TASK_RETRY_DELAY_MS: 5000
+      RABBITMQ_TASK_MAX_ATTEMPTS: 3
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
       WORKER_POOL_SIZE: 4
     depends_on:

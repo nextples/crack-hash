@@ -66,6 +66,7 @@ data class RequestTaskDocument(
     val endIndex: String,
     val status: RequestTaskStatus,
     val lastError: String?,
+    val attemptCount: Int = 0,
 ) {
     fun toTask(): RequestTask =
         RequestTask(
@@ -74,6 +75,7 @@ data class RequestTaskDocument(
             endIndex = BigInteger(endIndex),
             status = status,
             lastError = lastError,
+            attemptCount = attemptCount,
         )
 
     companion object {
@@ -84,6 +86,7 @@ data class RequestTaskDocument(
                 endIndex = task.endIndex.toString(),
                 status = task.status,
                 lastError = task.lastError,
+                attemptCount = task.attemptCount,
             )
     }
 }

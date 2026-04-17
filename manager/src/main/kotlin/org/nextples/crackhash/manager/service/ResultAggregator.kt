@@ -1,11 +1,14 @@
 package org.nextples.crackhash.manager.service
 
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_ACCEPTED_FAILED_RESULT
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_ACCEPTED_DLQ_TASK
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_ACCEPTED_SUCCESS_RESULT
+import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_IGNORE_DLQ_TASK
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_IGNORE_FAILURE_CALLBACK
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_IGNORE_SUCCESS_CALLBACK
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_REQUEST_FINISHED
 import org.nextples.crackhash.manager.exception.RequestNotFoundException
+import org.nextples.crackhash.manager.model.DlqTaskInfo
 import org.nextples.crackhash.manager.model.HashStatusResponse
 import org.nextples.crackhash.manager.model.RequestContext
 import org.nextples.crackhash.manager.model.RequestStatus
@@ -60,6 +63,18 @@ class ResultAggregator(
     }
 
     @Synchronized
+    fun recordTaskDlq(requestId: UUID, taskId: UUID, errorMessage: String?, attempts: Int) {
+        val context = getRequestContext(requestId)
+        if (context.markTaskDlq(taskId, errorMessage, attempts)) {
+            requestStore.save(context)
+            log.error(LOG_ACCEPTED_DLQ_TASK, requestId, taskId, attempts, errorMessage)
+            logIfFinished(context)
+        } else {
+            log.warn(LOG_IGNORE_DLQ_TASK, requestId, taskId)
+        }
+    }
+
+    @Synchronized
     fun recordFatalError(requestId: UUID, errorMessage: String?) {
         val context = getRequestContext(requestId)
         context.markFatalError(errorMessage)
@@ -75,7 +90,12 @@ class ResultAggregator(
             RequestStatus.ERROR,
                 -> matches
         }
-        return HashStatusResponse(context.status, context.progress, data)
+        return HashStatusResponse(
+            status = context.status,
+            progress = context.progress,
+            data = data,
+            dlqTasks = context.getSnapshotDlqTasks().map(DlqTaskInfo::from),
+        )
     }
 
     private fun getRequestContext(requestId: UUID): RequestContext =

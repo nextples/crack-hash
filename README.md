@@ -1,55 +1,274 @@
 # CrackHash
 
-`CrackHash` - распределенная система подбора исходной строки по MD5-хэшу.
+`CrackHash` - распределенная система подбора исходной строки по MD5-хэшу. Внешний клиент работает только с `manager` по HTTP, а распределение задач, ретраи и сбор результатов между `manager` и `workers` идут через RabbitMQ. Состояние запросов и прогресс сохраняются в MongoDB Replica Set.
 
-## Архитектура системы
+## Архитектура
 
-![Архитектура системы](arch.png)
+### Визуализация компонентов и путей взаимодействия
 
-### Состав сервисов
+```mermaid
+flowchart LR
+    client["External client"]
 
-- `manager` - внешний HTTP API, планирование задач, dispatch по worker-узлам, агрегация результатов.
-- `worker` - внутренний HTTP API для приема задач, перебор комбинаций, callback в manager.
-- `docker-compose.yml` - локальный стенд из 1 manager и 3 worker контейнеров.
+    subgraph app["CrackHash application"]
+        manager["Manager\nSpring Boot"]
 
-### Ключевые архитектурные решения
+        subgraph rabbit["RabbitMQ"]
+            taskEx["tasks exchange"]
+            taskQ["worker.tasks queue"]
+            retryEx["tasks.retry exchange"]
+            retryQ["worker.tasks.retry queue\nTTL -> task queue"]
+            resultEx["results exchange"]
+            resultQ["manager.results queue"]
+            dlqEx["tasks.dlq exchange"]
+            dlqQ["worker.tasks.dlq queue"]
+        end
 
-- Поиск выполняется асинхронно.
-- Manager хранит состояние запросов в памяти процесса.
-- После перезапуска manager информация о ранее созданных запросах теряется.
-- Пространство поиска строится по алфавиту для всех длин.
-- Диапазоны раздаются worker-узлам как полуинтервалы `[startIndex, endIndex)`.
-- Worker возвращает найденные строки списком; manager объединяет результаты всех задач без дубликатов.
-- Если хотя бы одна задача завершилась ошибкой, итоговый статус запроса становится `ERROR`.
+        worker1["Worker 1"]
+        worker2["Worker 2"]
+        worker3["Worker 3"]
 
-## Инструкция по запуску
+        subgraph mongo["MongoDB Replica Set rs0"]
+            mongoPrimary["mongodb-primary"]
+            mongoSecondary1["mongodb-secondary-1"]
+            mongoSecondary2["mongodb-secondary-2"]
+        end
+    end
+
+    client -->|"POST /api/hash/crack\nGET /api/hash/status"| manager
+    manager -->|"save request / progress / task states"| mongoPrimary
+    mongoPrimary -->|"replication"| mongoSecondary1
+    mongoPrimary -->|"replication"| mongoSecondary2
+
+    manager -->|"publish WorkerTaskRequest"| taskEx
+    taskEx --> taskQ
+    taskQ --> worker1
+    taskQ --> worker2
+    taskQ --> worker3
+
+    worker1 -->|"success / validation error"| resultEx
+    worker2 -->|"success / validation error"| resultEx
+    worker3 -->|"success / validation error"| resultEx
+    resultEx --> resultQ
+    resultQ -->|"aggregate results"| manager
+
+    worker1 -->|"transient failure"| retryEx
+    worker2 -->|"transient failure"| retryEx
+    worker3 -->|"transient failure"| retryEx
+    retryEx --> retryQ
+    retryQ -->|"after TTL"| taskQ
+
+    worker1 -->|"max attempts exceeded"| dlqEx
+    worker2 -->|"max attempts exceeded"| dlqEx
+    worker3 -->|"max attempts exceeded"| dlqEx
+    dlqEx --> dlqQ
+    dlqQ -->|"mark task as DLQ / ERROR"| manager
+```
+
+### Роли компонентов
+
+- `manager`:
+  принимает внешний HTTP-трафик, разбивает пространство поиска на чанки, публикует задачи в RabbitMQ, собирает результаты, сохраняет состояние запросов в MongoDB.
+- `worker1..worker3`:
+  читают сообщения из общей очереди задач, перебирают комбинации в своих диапазонах, отправляют результат обратно в RabbitMQ.
+- `RabbitMQ`:
+  транспорт между `manager` и `workers`; отдельные exchanges/queues используются для основных задач, ретраев и DLQ.
+- `MongoDB Replica Set`:
+  постоянное хранилище запросов, прогресса, найденных совпадений, статусов задач и информации о задачах, попавших в DLQ.
+
+### Как проходит запрос
+
+1. Клиент вызывает `POST /api/hash/crack` на `manager`.
+2. `manager` создает `requestId`, сохраняет запрос в MongoDB и асинхронно планирует диапазоны `startIndex..endIndex`.
+3. Для каждого диапазона `manager` публикует `WorkerTaskRequest` в `crackhash.tasks`.
+4. Любой свободный `worker` забирает задачу из `crackhash.worker.tasks` и перебирает свою часть пространства поиска.
+5. При успехе или бизнес-ошибке `worker` публикует `WorkerTaskResponse` в `crackhash.results`.
+6. Если обработка упала по временной причине, `worker` отправляет сообщение в retry-очередь; после TTL оно автоматически возвращается в очередь задач.
+7. Если число попыток превышено, `worker` отправляет сообщение в DLQ.
+8. `manager` слушает очереди результатов и DLQ, обновляет прогресс, агрегирует найденные слова и отдает состояние через `GET /api/hash/status`.
+
+## Развертывание и конфигурация
 
 ### Требования
 
-- JDK 17
-- Docker и Docker Compose
+- Docker Engine и Docker Compose
+- JDK 17, если планируется локальный запуск без контейнеров
 
-### Запуск через Docker Compose
+### Вариант 1. Полный запуск через Docker Compose
 
-Из корня репозитория:
+Это основной способ развернуть всю систему целиком.
+
+1. Соберите и поднимите все контейнеры из корня репозитория:
 
 ```bash
 docker compose up --build
 ```
 
-После старта:
+2. Дождитесь старта инфраструктуры:
+   - `mongodb-primary`, `mongodb-secondary-1`, `mongodb-secondary-2`
+   - `mongodb-init-replica` инициализирует Replica Set `rs0`
+   - `rabbitmq`
 
-- manager доступен на `http://localhost:8080`
-- worker `worker1` проброшен на `http://localhost:8081`
-- еще два worker работают внутри docker-сети и доступны manager по именам `worker2` и `worker3`
+3. После этого стартуют прикладные сервисы:
+   - `manager`
+   - `worker1`
+   - `worker2`
+   - `worker3`
 
-## API
+4. Проверьте доступность внешних точек:
+   - `manager`: `http://localhost:8080`
+   - RabbitMQ Management UI: `http://localhost:15672`
+   - MongoDB primary: `localhost:27017`
+   - MongoDB secondary nodes: `localhost:27018`, `localhost:27019`
 
-### Публичный API manager
+5. Для остановки стенда:
 
-#### `POST /api/hash/crack`
+```bash
+docker compose down
+```
 
-Создает задачу на подбор строки по MD5-хэшу.
+6. Для остановки с удалением томов данных:
+
+```bash
+docker compose down -v
+```
+
+### Что именно поднимает compose
+
+- 3 контейнера MongoDB, объединенные в Replica Set `rs0`
+- 1 служебный контейнер `mongodb-init-replica` для `rs.initiate(...)`
+- 1 контейнер RabbitMQ с management-плагином
+- 1 контейнер `manager`
+- 3 контейнера `worker`
+
+### Пошаговая конфигурация сервисов
+
+#### 1. MongoDB Replica Set
+
+- `mongodb-primary` слушает `27017`
+- `mongodb-secondary-1` проброшен на `27018`
+- `mongodb-secondary-2` проброшен на `27019`
+- Инициализация выполняется скриптами:
+  - `mongo/init-replica-set.sh`
+  - `mongo/init-replica-set.js`
+- Конфигурация Replica Set:
+  - имя: `rs0`
+  - primary: `mongodb-primary:27017`
+  - secondaries: `mongodb-secondary-1:27017`, `mongodb-secondary-2:27017`
+
+#### 2. RabbitMQ
+
+- AMQP порт: `5672`
+- Management UI: `15672`
+- Учетные данные по умолчанию: `guest / guest`
+- Очереди и exchanges создаются приложением при старте:
+  - `crackhash.tasks`
+  - `crackhash.worker.tasks`
+  - `crackhash.tasks.retry`
+  - `crackhash.worker.tasks.retry`
+  - `crackhash.tasks.dlq`
+  - `crackhash.worker.tasks.dlq`
+  - `crackhash.results`
+  - `crackhash.manager.results`
+
+#### 3. Manager
+
+- HTTP порт: `8080`
+- Подключение к MongoDB идет по строке с Replica Set:
+
+```text
+mongodb://mongodb-primary:27017,mongodb-secondary-1:27017,mongodb-secondary-2:27017/crackhash?replicaSet=rs0&readPreference=primary&w=majority&wtimeoutMS=15000
+```
+
+- `manager`:
+  - пишет состояние запроса в MongoDB
+  - публикует задачи в RabbitMQ
+  - читает результаты и сообщения DLQ из RabbitMQ
+  - после рестарта восстанавливает незавершенные запросы из MongoDB и повторно пытается отправить неочереденные задачи
+
+#### 4. Workers
+
+- В `docker-compose.yml` поднимаются три экземпляра одного и того же сервиса.
+- Все `workers` читают из общей очереди `crackhash.worker.tasks`.
+- Размер пула потоков задается через `WORKER_POOL_SIZE`.
+- При временной ошибке задача уходит в retry queue.
+- После превышения `RABBITMQ_TASK_MAX_ATTEMPTS` задача уходит в DLQ.
+
+### Основные параметры конфигурации
+
+#### Manager
+
+| Переменная | Значение по умолчанию | Назначение |
+| --- | --- | --- |
+| `SERVER_PORT` | `8080` | HTTP-порт `manager` |
+| `MONGODB_URI` | `mongodb://localhost:27017,localhost:27018,localhost:27019/crackhash?replicaSet=rs0&readPreference=primary&w=majority&wtimeoutMS=15000` | Подключение к MongoDB Replica Set |
+| `MONGODB_REPLICATION_TIMEOUT_MS` | `15000` | Таймаут ожидания majority-записи |
+| `CRACKHASH_ALPHABET` | `abcdefghijklmnopqrstuvwxyz0123456789` | Алфавит, по которому строится пространство поиска |
+| `WORKER_TASK_CHUNK_SIZE` | `100000` | Размер диапазона, публикуемого как одна задача |
+| `RABBITMQ_HOST` | `localhost` | RabbitMQ host |
+| `RABBITMQ_PORT` | `5672` | RabbitMQ port |
+| `RABBITMQ_USERNAME` | `guest` | RabbitMQ username |
+| `RABBITMQ_PASSWORD` | `guest` | RabbitMQ password |
+| `RABBITMQ_TASK_EXCHANGE` | `crackhash.tasks` | Exchange для задач |
+| `RABBITMQ_TASK_QUEUE` | `crackhash.worker.tasks` | Основная очередь задач |
+| `RABBITMQ_TASK_ROUTING_KEY` | `worker.task` | Routing key для задач |
+| `RABBITMQ_TASK_RETRY_EXCHANGE` | `crackhash.tasks.retry` | Exchange для повторной отправки |
+| `RABBITMQ_TASK_RETRY_QUEUE` | `crackhash.worker.tasks.retry` | Retry queue |
+| `RABBITMQ_TASK_RETRY_ROUTING_KEY` | `worker.task.retry` | Routing key retry-сообщений |
+| `RABBITMQ_TASK_DLQ_EXCHANGE` | `crackhash.tasks.dlq` | DLQ exchange |
+| `RABBITMQ_TASK_DLQ_QUEUE` | `crackhash.worker.tasks.dlq` | DLQ queue |
+| `RABBITMQ_TASK_DLQ_ROUTING_KEY` | `worker.task.dlq` | Routing key DLQ |
+| `RABBITMQ_RESULT_EXCHANGE` | `crackhash.results` | Exchange результатов |
+| `RABBITMQ_RESULT_QUEUE` | `crackhash.manager.results` | Очередь результатов для `manager` |
+| `RABBITMQ_RESULT_ROUTING_KEY` | `worker.result` | Routing key результатов |
+| `RABBITMQ_RETRY_INTERVAL_MS` | `5000` | Интервал фонового ретрая неопубликованных задач у `manager` |
+| `RABBITMQ_TASK_RETRY_DELAY_MS` | `5000` | TTL retry queue |
+
+#### Worker
+
+| Переменная | Значение по умолчанию | Назначение |
+| --- | --- | --- |
+| `CRACKHASH_ALPHABET` | `abcdefghijklmnopqrstuvwxyz0123456789` | Алфавит по умолчанию |
+| `WORKER_POOL_SIZE` | `4` | Размер пула потоков обработки |
+| `RABBITMQ_HOST` | `localhost` | RabbitMQ host |
+| `RABBITMQ_PORT` | `5672` | RabbitMQ port |
+| `RABBITMQ_USERNAME` | `guest` | RabbitMQ username |
+| `RABBITMQ_PASSWORD` | `guest` | RabbitMQ password |
+| `RABBITMQ_TASK_EXCHANGE` | `crackhash.tasks` | Exchange задач |
+| `RABBITMQ_TASK_QUEUE` | `crackhash.worker.tasks` | Общая очередь задач |
+| `RABBITMQ_TASK_ROUTING_KEY` | `worker.task` | Routing key задач |
+| `RABBITMQ_TASK_RETRY_EXCHANGE` | `crackhash.tasks.retry` | Retry exchange |
+| `RABBITMQ_TASK_RETRY_QUEUE` | `crackhash.worker.tasks.retry` | Retry queue |
+| `RABBITMQ_TASK_RETRY_ROUTING_KEY` | `worker.task.retry` | Routing key retry |
+| `RABBITMQ_TASK_DLQ_EXCHANGE` | `crackhash.tasks.dlq` | DLQ exchange |
+| `RABBITMQ_TASK_DLQ_QUEUE` | `crackhash.worker.tasks.dlq` | DLQ queue |
+| `RABBITMQ_TASK_DLQ_ROUTING_KEY` | `worker.task.dlq` | Routing key DLQ |
+| `RABBITMQ_RESULT_EXCHANGE` | `crackhash.results` | Exchange результатов |
+| `RABBITMQ_RESULT_QUEUE` | `crackhash.manager.results` | Очередь, куда читает `manager` |
+| `RABBITMQ_RESULT_ROUTING_KEY` | `worker.result` | Routing key результатов |
+| `RABBITMQ_TASK_RETRY_DELAY_MS` | `5000` | Задержка перед повторной попыткой |
+| `RABBITMQ_TASK_MAX_ATTEMPTS` | `3` | Максимальное число попыток до отправки в DLQ |
+
+### Вариант 2. Локальный запуск без Docker Compose
+
+Если нужен ручной запуск по компонентам:
+
+1. Поднимите MongoDB Replica Set `rs0`.
+2. Поднимите RabbitMQ.
+3. Запустите `manager`, передав `MONGODB_URI` и параметры RabbitMQ.
+4. Запустите нужное количество экземпляров `worker` с теми же настройками RabbitMQ.
+5. Убедитесь, что все сервисы используют одинаковые значения:
+   - `CRACKHASH_ALPHABET`
+   - названия exchanges/queues/routing keys
+   - `RABBITMQ_TASK_RETRY_DELAY_MS`
+
+## External API
+
+Внешний API предоставляет только `manager`.
+
+### `POST /api/hash/crack`
+
+Создает асинхронную задачу на подбор строки по MD5-хэшу.
 
 Request body:
 
@@ -73,7 +292,7 @@ Response `200 OK`:
 }
 ```
 
-Пример запроса:
+Пример:
 
 ```bash
 curl -X POST http://localhost:8080/api/hash/crack \
@@ -92,61 +311,86 @@ curl -X POST http://localhost:8080/api/hash/crack \
 }
 ```
 
-#### `GET /api/hash/status?requestId=<uuid>`
+### `GET /api/hash/status?requestId=<uuid>`
 
-Возвращает статус ранее созданного запроса.
+Возвращает текущее состояние задачи.
 
-Пример запроса:
+Пример:
 
 ```bash
 curl "http://localhost:8080/api/hash/status?requestId=3b36dc1e-1b3b-4b56-b304-fb62c1b3f6e4"
 ```
 
-Вариант ответа во время выполнения:
+Ответ во время выполнения:
 
 ```json
 {
   "status": "IN_PROGRESS",
   "progress": 66,
-  "data": null
+  "data": null,
+  "dlqTasks": []
 }
 ```
 
-Вариант ответа после успешного завершения:
+Успешное завершение:
 
 ```json
 {
   "status": "READY",
   "progress": 100,
-  "data": ["a"]
+  "data": ["a"],
+  "dlqTasks": []
 }
 ```
 
-Вариант ответа при частичной или полной ошибке:
+Частичный успех с ошибками:
 
 ```json
 {
   "status": "ERROR",
   "progress": 100,
-  "data": ["a"]
+  "data": ["a"],
+  "dlqTasks": [
+    {
+      "taskId": "c0d7a5c8-b5f5-44a7-9f83-6e1244fcbf91",
+      "startIndex": "100000",
+      "endIndex": "200000",
+      "attempts": 4,
+      "errorMessage": "Unknown worker failure"
+    }
+  ]
 }
 ```
 
-Особенности:
+Поля ответа:
 
-- `status` принимает значения `IN_PROGRESS`, `READY`, `ERROR`.
-- `progress` - процент завершенных подзадач manager.
-- `data` содержит найденные строки.
-- При `IN_PROGRESS` поле `data` возвращается только если manager уже получил частичные совпадения, иначе `null`.
-- При `ERROR` manager может вернуть частично найденные результаты, если часть worker-узлов успела завершиться успешно.
+- `status`:
+  `IN_PROGRESS`, `READY`, `ERROR`.
+- `progress`:
+  процент завершенных подзадач `manager`.
+- `data`:
+  найденные совпадения без дублей; при `IN_PROGRESS` может быть `null`, если результатов еще нет.
+- `dlqTasks`:
+  список задач, окончательно попавших в DLQ.
 
-Если `requestId` не найден, manager возвращает `404 Not Found`.
+Если `requestId` не найден, `manager` возвращает `404 Not Found`.
 
-### Внутренний API worker
+Пример `404 Not Found`:
 
-#### `POST /internal/api/worker/hash/crack/task`
+```json
+{
+  "status": 404,
+  "error": "Not Found",
+  "message": "request not found: 3b36dc1e-1b3b-4b56-b304-fb62c1b3f6e4",
+  "path": "/api/hash/status"
+}
+```
 
-Request body:
+## Внутренние контракты сообщений
+
+Эти контракты не являются external API, но полезны для сопровождения системы.
+
+### Сообщение задачи `WorkerTaskRequest`
 
 ```json
 {
@@ -155,33 +399,12 @@ Request body:
   "hash": "0cc175b9c0f1b6a831c399e269772661",
   "alphabet": "abcdefghijklmnopqrstuvwxyz0123456789",
   "maxLength": 2,
-  "callbackUrl": "http://manager:8080/internal/api/manager/hash/crack/result",
   "startIndex": "0",
-  "endIndex": "433"
+  "endIndex": "100000"
 }
 ```
 
-Response `202 Accepted`:
-
-```json
-{
-  "requestId": "3b36dc1e-1b3b-4b56-b304-fb62c1b3f6e4",
-  "taskId": "c0d7a5c8-b5f5-44a7-9f83-6e1244fcbf91",
-  "status": "ACCEPTED",
-  "errorMessage": null
-}
-```
-
-Swagger UI worker по умолчанию доступен по адресу:
-
-- `http://localhost:8081/swagger-ui.html`
-- OpenAPI JSON: `http://localhost:8081/v3/api-docs`
-
-### Callback API manager
-
-#### `POST /internal/api/manager/hash/crack/result`
-
-Успешный callback:
+### Сообщение результата `WorkerTaskResponse`
 
 ```json
 {
@@ -192,44 +415,3 @@ Swagger UI worker по умолчанию доступен по адресу:
   "errorMessage": null
 }
 ```
-
-Callback с ошибкой:
-
-```json
-{
-  "requestId": "3b36dc1e-1b3b-4b56-b304-fb62c1b3f6e4",
-  "taskId": "c0d7a5c8-b5f5-44a7-9f83-6e1244fcbf91",
-  "status": "ERROR",
-  "matches": [],
-  "errorMessage": "Worker timeout"
-}
-```
-
-Response manager: `202 Accepted`.
-
-## Конфигурационные параметры
-
-### Общие принципы
-
-- Параметры задаются через Spring Boot properties и переменные окружения.
-- Значения по умолчанию определены в `application.properties`.
-- В `docker-compose.yml` часть параметров переопределяется через `environment`.
-
-### Параметры manager
-
-| Переменная окружения | Spring property | По умолчанию | Описание |
-| --- | --- | --- | --- |
-| `SERVER_PORT` | `server.port` | `8080` | HTTP-порт сервиса manager |
-| `CRACKHASH_ALPHABET` | `crackhash.alphabet` | `abcdefghijklmnopqrstuvwxyz0123456789` | Алфавит, по которому строится пространство поиска |
-| `MANAGER_CALLBACK_URL` | `crackhash.manager-callback-url` | `http://localhost:8080` | Базовый URL manager, который worker использует для callback |
-| `WORKER_URLS` | `crackhash.worker.urls` | `http://worker1:8081,http://worker2:8081,http://worker3:8081` | Список worker URL через запятую |
-| `WORKER_REQUEST_TIMEOUT_MS` | `crackhash.worker.request-timeout-ms` | `30000` | Таймаут HTTP-вызова manager -> worker в миллисекундах |
-
-### Параметры worker
-
-| Переменная окружения | Spring property | По умолчанию | Описание |
-| --- | --- | --- | --- |
-| `SERVER_PORT` | `server.port` | `8081` | HTTP-порт worker |
-| `CRACKHASH_ALPHABET` | `crackhash.alphabet` | `abcdefghijklmnopqrstuvwxyz0123456789` | Алфавит по умолчанию, если он не передан в запросе задачи |
-| `MANAGER_CALLBACK_TIMEOUT_MS` | `crackhash.manager-callback-timeout-ms` | `30000` | Таймаут HTTP callback worker -> manager в миллисекундах |
-| `WORKER_POOL_SIZE` | `crackhash.pool-size` | `4` | Базовый размер пула потоков worker для фоновой обработки задач |

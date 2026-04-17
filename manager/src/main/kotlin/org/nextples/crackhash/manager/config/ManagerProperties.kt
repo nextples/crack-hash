@@ -38,6 +38,24 @@ class ManagerProperties {
         lateinit var taskRoutingKey: String
 
         @NotBlank
+        lateinit var taskRetryExchange: String
+
+        @NotBlank
+        lateinit var taskRetryQueue: String
+
+        @NotBlank
+        lateinit var taskRetryRoutingKey: String
+
+        @NotBlank
+        lateinit var taskDlqExchange: String
+
+        @NotBlank
+        lateinit var taskDlqQueue: String
+
+        @NotBlank
+        lateinit var taskDlqRoutingKey: String
+
+        @NotBlank
         lateinit var resultExchange: String
 
         @NotBlank
@@ -48,6 +66,9 @@ class ManagerProperties {
 
         @Positive
         var retryIntervalMs: Long = 5_000
+
+        @Positive
+        var taskRetryDelayMs: Long = 5_000
     }
 
     class Mongodb {

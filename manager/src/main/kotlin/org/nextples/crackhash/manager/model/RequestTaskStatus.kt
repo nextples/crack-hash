@@ -4,7 +4,8 @@ enum class RequestTaskStatus {
     CREATED,
     QUEUED,
     SUCCESS,
-    ERROR;
+    ERROR,
+    DLQ;
 
-    fun isTerminal(): Boolean = this == SUCCESS || this == ERROR
+    fun isTerminal(): Boolean = this == SUCCESS || this == ERROR || this == DLQ
 }

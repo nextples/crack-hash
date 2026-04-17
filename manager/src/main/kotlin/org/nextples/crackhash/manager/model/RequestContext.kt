@@ -84,6 +84,17 @@ class RequestContext(
     }
 
     @Synchronized
+    fun markTaskDlq(taskId: UUID, errorMessage: String?, attempts: Int): Boolean {
+        val task = startCompletion(taskId) ?: return false
+        tasks[taskId] = task.markDeadLettered(errorMessage, attempts)
+        failedTasks++
+        lastError = errorMessage
+        status = RequestStatus.ERROR
+        refreshStatus()
+        return true
+    }
+
+    @Synchronized
     fun markFatalError(errorMessage: String?) {
         lastError = errorMessage
         status = RequestStatus.ERROR
@@ -98,6 +109,10 @@ class RequestContext(
     @Synchronized
     fun getSnapshotCreatedTasks(): List<RequestTask> =
         tasks.values.filter { it.status == RequestTaskStatus.CREATED }
+
+    @Synchronized
+    fun getSnapshotDlqTasks(): List<RequestTask> =
+        tasks.values.filter { it.status == RequestTaskStatus.DLQ }
 
     private fun startCompletion(taskId: UUID): RequestTask? {
         val task = tasks[taskId] ?: return null
