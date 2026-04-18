@@ -56,6 +56,19 @@ services:
     entrypoint: ["bash", "/scripts/init-replica-set.sh"]
     restart: "no"
 
+  mongo-express:
+    image: mongo-express:1.0.2-20-alpine3.19
+    container_name: crackhash-mongo-express
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongodb-primary:27017,mongodb-secondary-1:27017,mongodb-secondary-2:27017/crackhash?replicaSet=rs0&readPreference=primaryPreferred
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    depends_on:
+      mongodb-init-replica:
+        condition: service_completed_successfully
+
   rabbitmq:
     image: rabbitmq:3-management
     container_name: crackhash-rabbitmq
