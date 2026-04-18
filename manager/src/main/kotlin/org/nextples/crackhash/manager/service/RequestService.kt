@@ -8,6 +8,8 @@ import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_START_PROCESS
 import org.nextples.crackhash.manager.model.HashCrackRequest
 import org.nextples.crackhash.manager.model.HashStatusResponse
 import org.nextples.crackhash.manager.model.RequestContext
+import org.nextples.crackhash.manager.model.RequestDispatchInfo
+import org.nextples.crackhash.manager.model.RequestStatus
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.util.*
@@ -29,7 +31,7 @@ class RequestService(
             hash = request.hash.lowercase(),
             maxLength = request.maxLength
         )
-        requestStore.save(context)
+        requestStore.createRequest(context)
         log.info(LOG_CREATED_REQUEST, requestId, context.hash, context.maxLength)
         crackHashExecutor.execute { process(context) }
         return requestId
@@ -51,7 +53,15 @@ class RequestService(
                 return
             }
 
-            workerDispatchService.dispatch(context, assignments)
+            workerDispatchService.dispatch(
+                RequestDispatchInfo(
+                    requestId = context.requestId,
+                    hash = context.hash,
+                    maxLength = context.maxLength,
+                    status = RequestStatus.IN_PROGRESS,
+                ),
+                assignments,
+            )
         } catch (exception: Exception) {
             log.error(LOG_REQUEST_FAILED_BEFORE_DISPATCH, context.requestId, exception)
             resultAggregator.recordFatalError(context.requestId, exception.message)

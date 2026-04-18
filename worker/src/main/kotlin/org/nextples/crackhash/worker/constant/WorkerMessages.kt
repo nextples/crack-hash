@@ -24,7 +24,7 @@ object WorkerMessages {
     const val LOG_TASK_FOUND_MATCH = "Task {} found match '{}' for request {}"
     const val LOG_TASK_COMPLETED = "Task {} completed for request {} in range [{}; {}) with {} match(es)"
     const val LOG_TASK_FAILED = "Task {} failed for request {}"
-    const val LOG_CALLBACK_DELIVERY_FAILED = "Unable to publish result for task {} request {}"
+    const val LOG_RESULT_DELIVERY_FAILED = "Unable to publish result for task {} request {}"
     const val LOG_TASK_SCHEDULED_FOR_RETRY = "Scheduling retry for task message with deliveryTag {} after failed attempt {}. Retry delay={}ms"
     const val LOG_TASK_MOVED_TO_DLQ = "Moving task message with deliveryTag {} to DLQ after {} attempt(s)"
     const val LOG_RETRY_PUBLICATION_FAILED = "Unable to publish retry for deliveryTag {}"

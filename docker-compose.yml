@@ -97,9 +97,9 @@ services:
       RABBITMQ_RESULT_EXCHANGE: crackhash.results
       RABBITMQ_RESULT_QUEUE: crackhash.manager.results
       RABBITMQ_RESULT_ROUTING_KEY: worker.result
-      RABBITMQ_RETRY_INTERVAL_MS: 5000
+      RABBITMQ_RETRY_INTERVAL_MS: 30000
       RABBITMQ_TASK_RETRY_DELAY_MS: 5000
-      WORKER_TASK_CHUNK_SIZE: 100000
+      WORKER_TASK_CHUNK_SIZE: 250000
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
     depends_on:
       mongodb-init-replica:
@@ -132,7 +132,7 @@ services:
       RABBITMQ_TASK_RETRY_DELAY_MS: 5000
       RABBITMQ_TASK_MAX_ATTEMPTS: 3
       CRACKHASH_ALPHABET: abcdefghijklmnopqrstuvwxyz0123456789
-      WORKER_POOL_SIZE: 24
+      WORKER_POOL_SIZE: 4
     depends_on:
       rabbitmq:
         condition: service_healthy

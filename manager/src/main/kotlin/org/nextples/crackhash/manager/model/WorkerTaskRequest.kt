@@ -11,16 +11,16 @@ data class WorkerTaskRequest(
 ) {
     companion object {
         fun from(
-            context: RequestContext,
+            requestInfo: RequestDispatchInfo,
             task: RequestTask,
             alphabet: String,
         ): WorkerTaskRequest =
             WorkerTaskRequest(
-                requestId = context.requestId.toString(),
+                requestId = requestInfo.requestId.toString(),
                 taskId = task.taskId.toString(),
-                hash = context.hash,
+                hash = requestInfo.hash,
                 alphabet = alphabet,
-                maxLength = context.maxLength,
+                maxLength = requestInfo.maxLength,
                 startIndex = task.startIndex.toString(),
                 endIndex = task.endIndex.toString(),
             )

@@ -4,7 +4,7 @@ import org.nextples.crackhash.worker.config.WorkerProperties
 import org.nextples.crackhash.worker.constant.WorkerMessages.ALPHABET_BLANK
 import org.nextples.crackhash.worker.constant.WorkerMessages.END_INDEX_OUTSIDE_SEARCH_SPACE
 import org.nextples.crackhash.worker.constant.WorkerMessages.INVALID_RANGE
-import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_CALLBACK_DELIVERY_FAILED
+import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_RESULT_DELIVERY_FAILED
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_COMPLETED
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_FAILED
 import org.nextples.crackhash.worker.constant.WorkerMessages.LOG_TASK_FOUND_MATCH
@@ -40,7 +40,7 @@ class WorkerTaskService(
         try {
             workerResultPublisher.publish(response)
         } catch (exception: Exception) {
-            log.error(LOG_CALLBACK_DELIVERY_FAILED, request.taskId, request.requestId, exception)
+            log.error(LOG_RESULT_DELIVERY_FAILED, request.taskId, request.requestId, exception)
             throw exception
         }
     }

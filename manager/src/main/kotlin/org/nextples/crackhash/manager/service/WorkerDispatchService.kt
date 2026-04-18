@@ -6,7 +6,7 @@ import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_ENQUEUED
 import org.nextples.crackhash.manager.constant.ManagerMessages.LOG_TASK_ENQUEUE_DEFERRED
 import org.nextples.crackhash.manager.constant.ManagerMessages.TASK_ENQUEUE_FAILED_TEMPLATE
 import org.nextples.crackhash.manager.messaging.WorkerTaskPublisher
-import org.nextples.crackhash.manager.model.RequestContext
+import org.nextples.crackhash.manager.model.RequestDispatchInfo
 import org.nextples.crackhash.manager.model.RequestTask
 import org.nextples.crackhash.manager.model.WorkerTaskRequest
 import org.slf4j.LoggerFactory
@@ -18,26 +18,26 @@ class WorkerDispatchService(
     private val resultAggregator: ResultAggregator,
     private val properties: ManagerProperties,
 ) {
-    fun dispatch(context: RequestContext, tasks: List<RequestTask>) {
+    fun dispatch(requestInfo: RequestDispatchInfo, tasks: List<RequestTask>) {
         for (task in tasks) {
-            submit(context, task)
+            submit(requestInfo, task)
         }
     }
 
-    private fun submit(context: RequestContext, task: RequestTask) {
+    private fun submit(requestInfo: RequestDispatchInfo, task: RequestTask) {
         val request = WorkerTaskRequest.from(
-            context = context,
+            requestInfo = requestInfo,
             task = task,
             alphabet = properties.alphabet
         )
         try {
-            log.info(LOG_DISPATCHING_TASK, task.taskId, context.requestId)
+            log.info(LOG_DISPATCHING_TASK, task.taskId, requestInfo.requestId)
             workerTaskPublisher.publish(request)
-            resultAggregator.recordTaskQueued(context.requestId, task.taskId)
-            log.info(LOG_TASK_ENQUEUED, task.taskId, context.requestId)
+            resultAggregator.recordTaskQueued(requestInfo.requestId, task.taskId)
+            log.info(LOG_TASK_ENQUEUED, task.taskId, requestInfo.requestId)
         } catch (exception: Exception) {
             val message = TASK_ENQUEUE_FAILED_TEMPLATE.format(task.taskId, exception.message)
-            log.warn(LOG_TASK_ENQUEUE_DEFERRED, task.taskId, context.requestId, message)
+            log.warn(LOG_TASK_ENQUEUE_DEFERRED, task.taskId, requestInfo.requestId, message)
         }
     }
 

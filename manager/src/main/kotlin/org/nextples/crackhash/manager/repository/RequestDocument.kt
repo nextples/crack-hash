@@ -1,14 +1,17 @@
 package org.nextples.crackhash.manager.repository
 
 import org.nextples.crackhash.manager.model.RequestContext
+import org.nextples.crackhash.manager.model.RequestDispatchInfo
 import org.nextples.crackhash.manager.model.RequestTask
 import org.nextples.crackhash.manager.model.RequestTaskStatus
 import org.nextples.crackhash.manager.model.RequestStatus
 import org.springframework.data.annotation.Id
+import org.springframework.data.mongodb.core.index.CompoundIndex
+import org.springframework.data.mongodb.core.index.CompoundIndexes
+import org.springframework.data.mongodb.core.index.Indexed
 import org.springframework.data.mongodb.core.mapping.Document
 import java.math.BigInteger
 import java.util.UUID
-import java.util.concurrent.ConcurrentSkipListSet
 
 @Document(collection = "requests")
 data class RequestDocument(
@@ -17,7 +20,7 @@ data class RequestDocument(
     val hash: String,
     val maxLength: Int,
     val foundWords: Set<String> = emptySet(),
-    val tasks: List<RequestTaskDocument> = emptyList(),
+    @Indexed
     val status: RequestStatus = RequestStatus.IN_PROGRESS,
     val totalTasks: Int = 0,
     val completedTasks: Int = 0,
@@ -25,22 +28,28 @@ data class RequestDocument(
     val progress: Int = 0,
     val lastError: String? = null
 ) {
-    fun toContext(): RequestContext =
-        RequestContext(
+    fun toDispatchInfo(): RequestDispatchInfo =
+        RequestDispatchInfo(
             requestId = requestId,
             hash = hash,
             maxLength = maxLength,
-            foundWords = ConcurrentSkipListSet(foundWords),
-            tasks = tasks
-                .map(RequestTaskDocument::toTask)
-                .associateByTo(linkedMapOf(), RequestTask::taskId),
-            initialStatus = status,
-            initialTotalTasks = totalTasks,
-            initialCompletedTasks = completedTasks,
-            initialFailedTasks = failedTasks,
-            initialProgress = progress,
-            initialLastError = lastError
+            status = status,
         )
+
+    fun recalculateState(): RequestDocument {
+        val nextProgress = if (totalTasks <= 0) {
+            100
+        } else {
+            ((completedTasks + failedTasks) * 100) / totalTasks
+        }
+        val nextStatus = when {
+            totalTasks <= 0 -> if (failedTasks > 0) RequestStatus.ERROR else RequestStatus.READY
+            completedTasks + failedTasks == totalTasks -> if (failedTasks > 0) RequestStatus.ERROR else RequestStatus.READY
+            failedTasks > 0 -> RequestStatus.ERROR
+            else -> RequestStatus.IN_PROGRESS
+        }
+        return copy(status = nextStatus, progress = nextProgress)
+    }
 
     companion object {
         fun from(context: RequestContext): RequestDocument =
@@ -49,7 +58,6 @@ data class RequestDocument(
                 hash = context.hash,
                 maxLength = context.maxLength,
                 foundWords = context.getSnapshotMatches().toSet(),
-                tasks = context.getSnapshotTasks().map(RequestTaskDocument::from),
                 status = context.status,
                 totalTasks = context.totalTasks,
                 completedTasks = context.completedTasks,
@@ -60,10 +68,18 @@ data class RequestDocument(
     }
 }
 
+@Document(collection = "request_tasks")
+@CompoundIndexes(
+    CompoundIndex(name = "request_tasks_request_status_idx", def = "{'requestId': 1, 'status': 1}"),
+)
 data class RequestTaskDocument(
+    @Id
     val taskId: UUID,
+    @Indexed
+    val requestId: UUID,
     val startIndex: String,
     val endIndex: String,
+    @Indexed
     val status: RequestTaskStatus,
     val lastError: String?,
     val attemptCount: Int = 0,
@@ -79,9 +95,10 @@ data class RequestTaskDocument(
         )
 
     companion object {
-        fun from(task: RequestTask): RequestTaskDocument =
+        fun from(requestId: UUID, task: RequestTask): RequestTaskDocument =
             RequestTaskDocument(
                 taskId = task.taskId,
+                requestId = requestId,
                 startIndex = task.startIndex.toString(),
                 endIndex = task.endIndex.toString(),
                 status = task.status,
