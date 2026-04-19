@@ -9,9 +9,9 @@ import org.nextples.crackhash.manager.model.RequestStatus
 import org.nextples.crackhash.manager.model.RequestTask
 import org.nextples.crackhash.manager.model.RequestTaskEntry
 import org.nextples.crackhash.manager.model.RequestTaskStatus
-import org.nextples.crackhash.manager.repository.RequestDocument
+import org.nextples.crackhash.manager.repository.entity.RequestDocument
 import org.nextples.crackhash.manager.repository.RequestDocumentRepository
-import org.nextples.crackhash.manager.repository.RequestTaskDocument
+import org.nextples.crackhash.manager.repository.entity.RequestTaskDocument
 import org.nextples.crackhash.manager.repository.RequestTaskDocumentRepository
 import org.springframework.data.mongodb.core.MongoTemplate
 import org.springframework.data.mongodb.core.query.Criteria
